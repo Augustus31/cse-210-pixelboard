@@ -15,11 +15,11 @@ const STAMP_TOOLS = ['pencil', 'eraser'];
 
 /**
  * SVG path data with one line for each cell side that has no cell of the group next to it.
- * One unit in the path is one cell.
  * @param {{row: number, column: number}[]} cells
+ * @param {number} [cellSize=1] - The path units for one cell. 1 gives cell units.
  * @returns {string} For example 'M0 0L1 0M1 0L1 1'. Empty for no cells.
  */
-export function outlinePath(cells) {
+export function outlinePath(cells, cellSize = 1) {
   const cellKeys = new Set();
   for (const cell of cells) {
     cellKeys.add(`${cell.row},${cell.column}`);
@@ -27,10 +27,10 @@ export function outlinePath(cells) {
 
   let path = '';
   for (const cell of cells) {
-    const top = cell.row;
-    const bottom = cell.row + 1;
-    const left = cell.column;
-    const right = cell.column + 1;
+    const top = cell.row * cellSize;
+    const bottom = (cell.row + 1) * cellSize;
+    const left = cell.column * cellSize;
+    const right = (cell.column + 1) * cellSize;
 
     if (cellKeys.has(`${cell.row - 1},${cell.column}`) == false) {
       path = path + `M${left} ${top}L${right} ${top}`;
@@ -73,6 +73,10 @@ export function createStrokeOutline(container, { cellSize = DEFAULT_CELL_SIZE } 
   element.style.gridArea = '1 / 1';
   element.style.pointerEvents = 'none';
 
+  // Safari can draw the canvas above the elements after it, so the outline asks to be on top
+  element.style.position = 'relative';
+  element.style.zIndex = '1';
+
   // A stamp near an edge has cells outside the grid. Those lines are not shown.
   element.style.overflow = 'hidden';
 
@@ -82,13 +86,13 @@ export function createStrokeOutline(container, { cellSize = DEFAULT_CELL_SIZE } 
   svg.style.height = '100%';
   element.append(svg);
 
-  // The line width stays the same for all cell sizes.
+  // The path is in screen pixels, so the line width is in screen pixels too.
+  // A viewBox in cell units with `vector-effect: non-scaling-stroke` does not show in Safari.
   function createLine(lineColor, lineWidth) {
     const line = document.createElementNS(SVG_NAMESPACE, 'path');
     line.setAttribute('fill', 'none');
     line.setAttribute('stroke', lineColor);
     line.setAttribute('stroke-width', String(lineWidth));
-    line.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.append(line);
     return line;
   }
@@ -106,8 +110,8 @@ export function createStrokeOutline(container, { cellSize = DEFAULT_CELL_SIZE } 
     element.style.width = `${screenWidth}px`;
     element.style.height = `${screenHeight}px`;
 
-    // One unit is one cell
-    svg.setAttribute('viewBox', `0 0 ${gridWidth} ${gridHeight}`);
+    // One unit is one screen pixel
+    svg.setAttribute('viewBox', `0 0 ${screenWidth} ${screenHeight}`);
 
     if (pointerCell === null) {
       element.hidden = true;
@@ -119,7 +123,7 @@ export function createStrokeOutline(container, { cellSize = DEFAULT_CELL_SIZE } 
       cells = stampCells(pointerCell.row, pointerCell.column, strokeSize, strokeShape);
     }
 
-    const path = outlinePath(cells);
+    const path = outlinePath(cells, cellSize);
     lightLine.setAttribute('d', path);
     darkLine.setAttribute('d', path);
     element.hidden = false;

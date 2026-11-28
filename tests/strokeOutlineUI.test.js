@@ -65,6 +65,10 @@ function shownPath(element) {
 }
 
 describe('outlinePath', () => {
+  test('cellSize multiplies the positions', () => {
+    assert.equal(outlinePath([{ row: 0, column: 1 }], 4).startsWith('M4 0L8 0'), true);
+  });
+
   test('no cells gives an empty path', () => {
     assert.equal(outlinePath([]), '');
   });
@@ -107,15 +111,16 @@ describe('createStrokeOutline', () => {
     const { element, destroy } = makeOutline({ cellSize: 10 });
     assert.equal(element.style.width, '80px');
     assert.equal(element.style.height, '60px');
-    assert.equal(element.children[0].attributes.viewBox, '0 0 8 6');
+    assert.equal(element.children[0].attributes.viewBox, '0 0 80 60');
     destroy();
   });
 
-  test('show draws the outline of the cell below the pointer', () => {
-    const { element, show, destroy } = makeOutline();
+  test('show draws the outline of the cell below the pointer, in screen pixels', () => {
+    const { element, show, destroy } = makeOutline({ cellSize: 10 });
     show({ row: 2, column: 3 });
     assert.equal(element.hidden, false);
-    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }]));
+    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }], 10));
+    assert.equal(shownPath(element).startsWith('M30 20L40 20'), true);
     destroy();
   });
 
@@ -138,13 +143,13 @@ describe('createStrokeOutline', () => {
   });
 
   test('the fill tool and the eyedropper show one cell for all stroke sizes', () => {
-    const { element, show, destroy } = makeOutline();
+    const { element, show, destroy } = makeOutline({ cellSize: 10 });
     setStrokeSize(5);
     setTool('fill');
     show({ row: 2, column: 3 });
-    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }]));
+    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }], 10));
     setTool('eyedropper');
-    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }]));
+    assert.equal(shownPath(element), outlinePath([{ row: 2, column: 3 }], 10));
     destroy();
   });
 
