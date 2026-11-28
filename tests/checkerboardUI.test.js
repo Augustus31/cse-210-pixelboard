@@ -11,6 +11,22 @@ import {
 const START_WIDTH = 4;
 const START_HEIGHT = 3;
 
+/** A stand-in for a 2D drawing context. It records the filled rectangles. */
+class FakeContext {
+  constructor() {
+    this.fillStyle = '';
+    this.filled = [];
+  }
+
+  fillRect(x, y, width, height) {
+    // A rectangle that covers the full pattern starts a new drawing
+    if (x === 0 && y === 0 && width > 1) {
+      this.filled = [];
+    }
+    this.filled.push({ x, y, width, height, color: this.fillStyle });
+  }
+}
+
 /** A stand-in for a DOM element. Node has no DOM, so the tests use this. */
 class FakeElement {
   constructor() {
@@ -18,6 +34,13 @@ class FakeElement {
     this.attributes = {};
     this.style = {};
     this.parent = null;
+    this.width = 300;
+    this.height = 150;
+    this.context = new FakeContext();
+  }
+
+  getContext() {
+    return this.context;
   }
 
   append(child) {
@@ -106,31 +129,84 @@ describe('checkerboard size', () => {
 
 describe('checkerboard pattern', () => {
   test('one square is one cell by default', () => {
-    // One tile is 2 x 2 squares, so the tile is two cells wide.
+    // The pattern has one canvas pixel for each square, and the same size on screen as the grid.
     const { element, destroy } = makeCheckerboard({ cellSize: 10 });
-    assert.equal(element.style.backgroundSize, '20px 20px');
+    const pattern = element.children[0];
+    assert.equal(pattern.width, START_WIDTH);
+    assert.equal(pattern.height, START_HEIGHT);
+    assert.equal(pattern.style.width, '40px');
+    assert.equal(pattern.style.height, '30px');
+    destroy();
+  });
+
+  test('a cell size that is not a full number gives no extra squares', () => {
+    const { element, destroy } = makeCheckerboard({ cellSize: 512 / 3 });
+    const pattern = element.children[0];
+    assert.equal(pattern.width, START_WIDTH);
+    assert.equal(pattern.height, START_HEIGHT);
     destroy();
   });
 
   test('the squareSize option sets the size of one square, not the size on screen', () => {
+    // 40 x 30 pixels on screen with squares of 8 pixels: 5 x 4 squares cover it.
     const { element, destroy } = makeCheckerboard({ cellSize: 10, squareSize: 8 });
-    assert.equal(element.style.backgroundSize, '16px 16px');
+    const pattern = element.children[0];
+    assert.equal(pattern.width, 5);
+    assert.equal(pattern.height, 4);
+    assert.equal(pattern.style.width, '40px');
+    assert.equal(pattern.style.height, '32px');
     assert.equal(element.style.width, '40px');
     assert.equal(element.style.height, '30px');
+    assert.equal(element.style.overflow, 'hidden');
+    destroy();
+  });
+
+  test('the pattern is not smoothed when it is made larger', () => {
+    const { element, destroy } = makeCheckerboard();
+    assert.equal(element.children[0].style.imageRendering, 'pixelated');
     destroy();
   });
 
   test('the pattern uses the default colors', () => {
     const { element, destroy } = makeCheckerboard();
-    assert.ok(element.style.backgroundImage.includes(DEFAULT_CHECKER_LIGHT));
-    assert.ok(element.style.backgroundImage.includes(DEFAULT_CHECKER_DARK));
+    const pattern = element.children[0];
+    assert.equal(pattern.context.filled[0].color, DEFAULT_CHECKER_LIGHT);
+    const darkSquares = pattern.context.filled.filter(
+      (rect) => rect.color === DEFAULT_CHECKER_DARK,
+    );
+    assert.equal(darkSquares.length, 6);
     destroy();
   });
 
   test('the lightColor and darkColor options set the colors', () => {
     const { element, destroy } = makeCheckerboard({ lightColor: '#111111', darkColor: '#222222' });
-    assert.ok(element.style.backgroundImage.includes('#111111'));
-    assert.ok(element.style.backgroundImage.includes('#222222'));
+    const pattern = element.children[0];
+    assert.equal(pattern.context.filled[0].color, '#111111');
+    assert.equal(pattern.context.filled.filter((rect) => rect.color === '#222222').length, 6);
+    destroy();
+  });
+
+  test('each second square is dark, and the top left square is light', () => {
+    const { element, destroy } = makeCheckerboard();
+    const darkSquares = element.children[0].context.filled.filter(
+      (rect) => rect.color === DEFAULT_CHECKER_DARK,
+    );
+    for (const square of darkSquares) {
+      assert.equal((square.x + square.y) % 2, 1);
+    }
+    destroy();
+  });
+
+  test('a new grid size paints the pattern again', () => {
+    const { element, destroy } = makeCheckerboard({ cellSize: 10 });
+    setGridSize(8, 2);
+    const pattern = element.children[0];
+    assert.equal(pattern.width, 8);
+    assert.equal(pattern.height, 2);
+    const darkSquares = pattern.context.filled.filter(
+      (rect) => rect.color === DEFAULT_CHECKER_DARK,
+    );
+    assert.equal(darkSquares.length, 8);
     destroy();
   });
 });

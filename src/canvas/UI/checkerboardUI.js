@@ -1,32 +1,25 @@
 /**
- * The checkerboard that is below the canvas. It shows where the cells are empty.
  * It is only a background. It holds no pixel data, and it is not in the saved image.
  * @module canvas/UI/checkerboardUI
  */
 import { gridWidth, gridHeight, subscribe, DEFAULT_CELL_SIZE } from '../main.js';
 
-// The two colors of the checkerboard squares
 export const DEFAULT_CHECKER_LIGHT = '#ffffff';
 export const DEFAULT_CHECKER_DARK = '#dddddd';
 
 /**
- * Makes a checkerboard inside a given container.
- * The checkerboard has the same size on screen as the canvas.
- *
  * The container must have `display: grid`. The checkerboard and the canvas
  * both go in grid area 1 / 1, so the canvas is exactly above the checkerboard.
  * Make the checkerboard first, then the canvas.
- * @param {HTMLElement|string} container - The element (or a CSS selector) that holds it
+ * @param {HTMLElement|string} container - An element or a CSS selector
  * @param {Object} [options]
- * @param {number} [options.cellSize=DEFAULT_CELL_SIZE] - The width and height of one
- *   grid cell on screen, in pixels. Use the same value as the canvas.
- * @param {number} [options.squareSize=cellSize] - The width and height of one
- *   checkerboard square, in pixels. The default makes one square for each cell.
- * @param {string} [options.lightColor=DEFAULT_CHECKER_LIGHT] - The color of the light squares
- * @param {string} [options.darkColor=DEFAULT_CHECKER_DARK] - The color of the dark squares
+ * @param {number} [options.cellSize=DEFAULT_CELL_SIZE] - In screen pixels.
+ *   Use the same value as the canvas.
+ * @param {number} [options.squareSize=cellSize] - In screen pixels
+ * @param {string} [options.lightColor=DEFAULT_CHECKER_LIGHT]
+ * @param {string} [options.darkColor=DEFAULT_CHECKER_DARK]
  * @returns {{element: HTMLElement, draw: () => void, destroy: () => void}}
- *   The checkerboard, a function that draws it again, and a function that removes it.
- *   The checkerboard calls draw() each time the grid changes, so the caller usually does not.
+ *   draw() runs by itself each time the grid changes.
  */
 export function createCheckerboard(container, {
   cellSize = DEFAULT_CELL_SIZE,
@@ -39,32 +32,64 @@ export function createCheckerboard(container, {
     containerElement = document.querySelector(container);
   }
 
+  // The wrapper has the size of the canvas on screen. It hides the squares outside that size.
   const element = document.createElement('div');
   element.className = 'canvas-checkerboard';
   element.setAttribute('aria-hidden', 'true');
 
-  // puts this element in the same grid area as the canvas, so the two are in the same position
   element.style.gridArea = '1 / 1';
+  element.style.overflow = 'hidden';
 
-  // the signature checkerboard pattern
-  const tileSize = squareSize * 2;
-  element.style.backgroundImage =
-    `repeating-conic-gradient(${darkColor} 0 25%, ${lightColor} 0 50%)`;
-  element.style.backgroundSize = `${tileSize}px ${tileSize}px`;
-  element.style.backgroundPosition = '0 0';
+  // The pattern is a <canvas> with one canvas pixel for each square, the same as the color grid.
+  // A repeated CSS background is not used: Safari rounds the tile size to full pixels,
+  // so the squares move away from the cells when the cell size is not a full number.
+  const pattern = document.createElement('canvas');
+  pattern.className = 'canvas-checkerboard-pattern';
+  pattern.style.display = 'block';
 
-  // Sets the size on screen from the current grid size
+  // No smoothing when CSS makes the pattern larger
+  pattern.style.imageRendering = 'pixelated';
+  element.append(pattern);
+
+  const context = pattern.getContext('2d');
+
   function draw() {
     const screenWidth = gridWidth * cellSize;
     const screenHeight = gridHeight * cellSize;
     element.style.width = `${screenWidth}px`;
     element.style.height = `${screenHeight}px`;
+
+    // The small tolerance stops an extra square from a floating point error.
+    const columns = Math.ceil(screenWidth / squareSize - 0.000001);
+    const rows = Math.ceil(screenHeight / squareSize - 0.000001);
+
+    if (pattern.width !== columns) {
+      pattern.width = columns;
+    }
+    if (pattern.height !== rows) {
+      pattern.height = rows;
+    }
+
+    pattern.style.width = `${columns * squareSize}px`;
+    pattern.style.height = `${rows * squareSize}px`;
+
+    context.fillStyle = lightColor;
+    context.fillRect(0, 0, columns, rows);
+
+    context.fillStyle = darkColor;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const isDarkSquare = (row + column) % 2 === 1;
+        if (isDarkSquare) {
+          context.fillRect(column, row, 1, 1);
+        }
+      }
+    }
   }
 
   draw();
   containerElement.append(element);
 
-  // set the size again each time the grid changes
   const unsubscribe = subscribe(draw);
 
   function destroy() {
