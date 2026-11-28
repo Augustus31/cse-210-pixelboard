@@ -1,18 +1,13 @@
 /**
- * Flood fill pattern: the cells that a fill tool changes.
- * The function here only gives a list of cells. It does not change the grid or the DOM.
+ * Gives the cells that the fill tool changes. It does not change the grid.
  * @module canvas/floodFill
  */
 import { grid, isInGrid } from './main.js';
 
 /**
- * Gives the connected area of cells that have the same color as a start cell.
- * Two cells are connected when they touch on a side (up, down, left, or right).
+ * The connected cells that have the same color as the start cell, with the start cell.
  * Cells that touch only at a corner are not connected.
- * @param {number} row - The row of the start cell
- * @param {number} column - The column of the start cell
- * @returns {{row: number, column: number}[]} The cells of the area, with the start cell.
- *   The list is empty when the start cell is not in the grid.
+ * @returns {{row: number, column: number}[]} Empty when the start cell is not in the grid
  */
 export function floodCells(row, column) {
   if (isInGrid(row, column) == false) return [];
@@ -20,11 +15,10 @@ export function floodCells(row, column) {
   const startColor = grid[row][column];
   const cells = [];
 
-  // the cells that are found, as 'row,column' text
+
   const foundCells = new Set();
   foundCells.add(`${row},${column}`);
 
-  // the cells whose neighbors are not checked yet
   const cellsToCheck = [{ row, column }];
 
   while (cellsToCheck.length > 0) {

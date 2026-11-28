@@ -1,33 +1,26 @@
 /**
- * Undo and redo for the color grid.
- * One step is one user action, for example one stroke, one fill, or one erase all.
- * Each step keeps only the cells that the action changed, with the color of each
- * cell before and after the action.
+ * Undo and redo for the color grid. One step is one user action,
+ * for example one stroke, one fill, or one erase all.
  * @module canvas/history
  */
 import { grid, gridWidth, gridHeight, copyGrid, setGrid } from './main.js';
 
-// The largest number of steps to keep. The oldest step is removed when the list is full.
+// The oldest step is removed when the list is full.
 export const MAX_STEPS = 200;
 
-// The steps. The last item of each list is the newest one.
-// A step has one of two forms:
-//   { changes: [{row, column, before, after}] } - the cells that changed color
+// The newest step is the last item. A step has one of two forms:
+//   { changes: [{row, column, before, after}] } - only the cells that changed color
 //   { beforeGrid, afterGrid } - two full grids, only for a change of the grid size
 let undoStack = [];
 let redoStack = [];
 
-// The copy of the grid from beginStep(), or null when no step is open
+// From beginStep(). null when no step is open.
 let openStepGrid = null;
 
-//functions to call when undo or redo becomes possible or not possible
 const subscribers = new Set();
 
 /**
- * Calls `listener` each time the history changes.
- * Use this to enable and disable the undo and redo buttons.
- * @param {(state: {canUndo: boolean, canRedo: boolean}) => void} listener -
- *   Gets the history state after the change
+ * Calls `listener` with {canUndo, canRedo} after each change.
  * @returns {() => void} Call this function to stop the calls
  */
 export function subscribe(listener) {
@@ -35,17 +28,12 @@ export function subscribe(listener) {
   return () => subscribers.delete(listener);
 }
 
-// Calls all the subscriber functions with the current history state
 function callSubscribers() {
   const state = { canUndo: canUndo(), canRedo: canRedo() };
   for (const listener of subscribers) listener(state);
 }
 
-/**
- * Makes a step from the grid before an action and the grid now.
- * @param {string[][]} beforeGrid - The copy of the grid from before the action
- * @returns {Object|null} The step, or null when the action did not change the grid
- */
+// Returns null when the action did not change the grid.
 function makeStep(beforeGrid) {
   const sameHeight = beforeGrid.length === gridHeight;
   const sameWidth = beforeGrid[0].length === gridWidth;
@@ -69,16 +57,9 @@ function makeStep(beforeGrid) {
   return { changes };
 }
 
-/**
- * Changes the grid to the state before a step or after a step.
- * The grid subscribers are called one time.
- * @param {Object} step - The step, from makeStep()
- * @param {boolean} toBefore - true for the state before the step (undo),
- *   false for the state after the step (redo)
- */
+// toBefore: true for undo, false for redo. The grid subscribers are called one time.
 function applyStep(step, toBefore) {
 
-  // A step with two full grids
   if (step.changes === undefined) {
     if (toBefore) {
       setGrid(step.beforeGrid);
@@ -88,7 +69,7 @@ function applyStep(step, toBefore) {
     return;
   }
 
-  // A step with changed cells: change the cells in a copy, then replace the grid one time
+  // Change the cells in a copy, then replace the grid one time
   const newGrid = copyGrid();
   for (const change of step.changes) {
     if (toBefore) {
@@ -100,37 +81,23 @@ function applyStep(step, toBefore) {
   setGrid(newGrid);
 }
 
-/**
- * Tells if undo() can change the grid.
- * @returns {boolean} true when there is a step to undo
- */
 export function canUndo() {
   return undoStack.length > 0;
 }
 
-/**
- * Tells if redo() can change the grid.
- * @returns {boolean} true when there is a step to redo
- */
 export function canRedo() {
   return redoStack.length > 0;
 }
 
-/**
- * Starts a step. Call this before the action changes the grid.
- * A second call before endStep() is ignored, so the step keeps the first copy.
- */
+// Call this before the action changes the grid.
+// A second call before endStep() is ignored, so the step keeps the first copy.
 export function beginStep() {
   if (openStepGrid !== null) return;
   openStepGrid = copyGrid();
 }
 
-/**
- * Completes a step. Call this after the action.
- * The step is kept only when the action changed the grid. A new step removes all redo steps.
- * @returns {boolean} true when the step is kept, false when the grid did not change
- *   or no step was open
- */
+// Call this after the action. A new step removes all redo steps.
+// Returns false when the grid did not change or no step was open.
 export function endStep() {
   if (openStepGrid === null) return false;
 
@@ -150,11 +117,7 @@ export function endStep() {
   return true;
 }
 
-/**
- * Puts the grid back to the state before the newest step.
- * It does nothing while a step is open.
- * @returns {boolean} true when the grid changed, false when there is no step to undo
- */
+// Does nothing while a step is open. Returns false when nothing changed.
 export function undo() {
   if (openStepGrid !== null) return false;
   if (undoStack.length === 0) return false;
@@ -166,11 +129,7 @@ export function undo() {
   return true;
 }
 
-/**
- * Does the newest undone step again.
- * It does nothing while a step is open.
- * @returns {boolean} true when the grid changed, false when there is no step to redo
- */
+// Does nothing while a step is open. Returns false when nothing changed.
 export function redo() {
   if (openStepGrid !== null) return false;
   if (redoStack.length === 0) return false;
@@ -182,10 +141,8 @@ export function redo() {
   return true;
 }
 
-/**
- * Removes all undo and redo steps, and closes an open step.
- * Use this when a new image starts, for example after a change of the grid size.
- */
+// Also closes an open step. Use this when a new image starts,
+// for example after a change of the grid size.
 export function clearHistory() {
   const hadSteps = canUndo() || canRedo();
   undoStack = [];

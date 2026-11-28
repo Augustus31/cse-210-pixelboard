@@ -1,18 +1,11 @@
 /**
- * Alpha blending: puts one color with alpha on top of a second color with alpha.
- * The function here only calculates a color. It does not change the grid or the DOM.
+ * Alpha blending. All colors are '#rrggbbaa' in lower case.
  * @module canvas/blend
  */
 
-// The largest value of one color channel
 const CHANNEL_MAX = 255;
 
-/**
- * Reads the four channels of a '#rrggbbaa' color.
- * @param {string} hex - The color, '#rrggbbaa'
- * @returns {{red: number, green: number, blue: number, alpha: number}}
- *   The red, green, and blue channels from 0 to 255, and the alpha from 0 to 1
- */
+// red, green, and blue are 0 to 255. alpha is 0 to 1.
 function readChannels(hex) {
   const red = parseInt(hex.slice(1, 3), 16);
   const green = parseInt(hex.slice(3, 5), 16);
@@ -21,11 +14,7 @@ function readChannels(hex) {
   return { red, green, blue, alpha };
 }
 
-/**
- * Changes one channel from 0 to 255 to two hex digits in lower case.
- * @param {number} value - The channel value. It is rounded and kept in 0 to 255.
- * @returns {string} The two hex digits, for example '0a'
- */
+// The value is rounded and kept in 0 to 255. Returns two digits, for example '0a'.
 function channelToHex(value) {
   let whole = Math.round(value);
   if (whole < 0) {
@@ -37,13 +26,7 @@ function channelToHex(value) {
   return whole.toString(16).padStart(2, '0');
 }
 
-/**
- * Puts the top color on the bottom color (the "source over" formula).
- * An opaque top color gives the top color. A fully transparent top color gives the bottom color.
- * @param {string} topColor - The color to paint, '#rrggbbaa' in lower case
- * @param {string} bottomColor - The color that is in the cell, '#rrggbbaa' in lower case
- * @returns {string} The color of the cell after the paint, '#rrggbbaa' in lower case
- */
+// The "source over" formula: topColor is the paint, bottomColor is the color in the cell.
 export function blendColors(topColor, bottomColor) {
   const top = readChannels(topColor);
   const bottom = readChannels(bottomColor);
@@ -52,7 +35,7 @@ export function blendColors(topColor, bottomColor) {
   if (top.alpha === 1) return topColor;
   if (top.alpha === 0) return bottomColor;
 
-  // the part of the bottom color that shows through the top color
+  // The part of the bottom color that shows through the top color
   const bottomPart = bottom.alpha * (1 - top.alpha);
   const alpha = top.alpha + bottomPart;
 
