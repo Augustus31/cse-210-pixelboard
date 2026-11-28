@@ -53,6 +53,19 @@
         padding: var(--page-gap);
       }
 
+      /* The animated paint splatter behind the frame. It fills the window and does not
+         take clicks. */
+      #splatter-bg {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        z-index: -1;
+        pointer-events: none;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+
       /* The frame is a column in the middle of the window. All content goes inside it. */
       .frame {
         width: min(var(--frame-width), 100%);
@@ -711,13 +724,27 @@
         grid-column: calc(var(--used-color-count) + 2);
       }
 
-      /* A part that has no content yet. The dashed line and the label show where it is. */
-      .placeholder {
-        border: 1px dashed var(--muted);
-        display: grid;
-        place-items: center;
-        font-size: 11px;
+      /* The status bar below the canvas: the message at the left, the cell position
+         at the right. A long message is cut with "...". */
+      .status-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        font-size: 12px;
         color: var(--muted);
+        min-width: 0;
+      }
+
+      .status-message {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .status-position {
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
       }
 
       /* The window of the drawing canvas. It is always a square, and it has a solid line.
@@ -740,6 +767,7 @@
     </style>
   </head>
   <body>
+    <canvas id="splatter-bg" aria-hidden="true"></canvas>
     <div class="frame">
       <header class="site-header">
         <a class="brand" href="./">Pixelboard</a>
@@ -812,7 +840,7 @@
             <span class="color-separator" aria-hidden="true"></span>
             <div id="swatches"></div>
           </div>
-          <div id="status" class="status-row placeholder" role="status">status</div>
+          <div id="status" class="status-row"></div>
         </section>
         <aside class="colors" aria-label="Colors and tools">
           <div id="color-wheel"></div>
@@ -835,6 +863,7 @@
       </main>
     </div>
     <script type="module">
+      import { startSplatter } from './src/splatter.js';
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
       import {
         grid, gridWidth, gridHeight, setGridSize, EMPTY_CELL,
@@ -855,11 +884,12 @@
       import { createColorWheel, createSwatch, createLastUsedColors } from './src/color/main.js';
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
+      import { createStatusBar } from './src/statusBarUI.js';
 
-      // Messages from the login go to the status line below the canvas.
-      const statusElement = document.getElementById('status');
+      // The status bar below the canvas shows short messages and the cell under the pointer.
+      const statusBar = createStatusBar(document.getElementById('status'));
       function showStatus(message) {
-        statusElement.textContent = message;
+        statusBar.showMessage(message);
       }
 
       createAccountMenu({ initAuth, signIn, signOut, showStatus });
@@ -1113,8 +1143,14 @@
       // getCanvasRect reads `canvas` at each event, so it works after a size change.
       createPointerInput(stage, {
         getCanvasRect: () => canvas.element.getBoundingClientRect(),
-        onHover: (cell) => strokeOutline.show(cell),
-        onLeave: () => strokeOutline.hide(),
+        onHover: (cell) => {
+          strokeOutline.show(cell);
+          statusBar.showCell(cell);
+        },
+        onLeave: () => {
+          strokeOutline.hide();
+          statusBar.hideCell();
+        },
 
         // One stroke is one undo step
         onStrokeStart: () => {
@@ -1122,6 +1158,14 @@
           rememberUsedColor();
         },
         onStrokeEnd: endStep,
+      });
+
+      // The paint splatter behind the frame. The canvas does not take clicks,
+      // so clicks do not add splats.
+      startSplatter(document.getElementById('splatter-bg'), {
+        palette: 'pastel',
+        pixelSize: 8,
+        clickToSplat: false,
       });
     </script>
   </body>
