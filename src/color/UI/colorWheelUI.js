@@ -10,7 +10,7 @@ import { color, setColor, subscribe } from '../main.js';
  * @param {HTMLElement|string} container - The element (or a CSS selector) that holds the wheel
  * @param {Object} [options]
  * @param {number} [options.width=200] - The width of the wheel
- *   200 fits the color panel at all breakpoints in style.css.
+ *   200 fits the color panel of index.html.
  * @param {typeof iro.ColorPicker} [options.ColorPicker=iro.ColorPicker] - The picker class.
  *   Tests give a fake class here, because iro.js needs a browser.
  * @returns {{picker: iro.ColorPicker, destroy: () => void}}

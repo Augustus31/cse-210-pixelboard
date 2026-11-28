@@ -1,6 +1,6 @@
 # Pixelboard
 
-A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a **64 × 64**, **40 × 40**, or **25 × 25** pixel canvas, pick a color, and start drawing. You can save drafts and open them again later. No account or backend is required to draw. The **Log in** button logs you in with a Bluesky account.
+A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a **32 × 32**, **64 × 64**, **128 × 128**, or **256 × 256** pixel canvas, pick a color, and start drawing. No account or backend is required to draw. The **Log in** button logs you in with a Bluesky account.
 
 ## Get started
 
@@ -16,35 +16,27 @@ Open the local URL printed in the terminal. To create a production build, run `n
 ## Drawing
 
 - Click or drag to draw; touch and pen also work.
-- Tools: Pencil (**P**), Eraser (**E**), and Eyedropper (**I**). The eraser paints white. The eyedropper picks the color of a cell, then changes back to the pencil.
-- Click the Pencil or Eraser button to open its brush panel: size (1 up to a quarter of the canvas size) and shape (Square or Round). Each tool keeps its own size and shape. Close the panel with a second click, **Esc**, or a click outside it.
-- When the pointer is over the canvas, an outline shows which cells the brush will change.
-- Undo/redo with the buttons or **Ctrl/Cmd + Z** / **Ctrl/Cmd + Shift + Z**. Erase all (beside Eraser) clears the current canvas and is undoable too.
-- Select a canvas size with **Canvas size** above the canvas. Each size keeps its own drawing and session undo/redo history.
-- Toggle the grid or download a PNG at the selected resolution without the grid.
-- Focus the canvas with Tab, move with arrow keys, and paint with Space or Enter. Hold Space while pressing or holding arrow keys to draw a continuous path; release Space to finish one undoable stroke. Keyboard painting uses the current brush size and shape.
+- Tools: Pencil (**P**), Eraser (**E**), Eyedropper (**I**), and Fill (**F**). The eraser makes cells empty (transparent). The eyedropper picks the color of a cell, then changes back to the tool you used before it. An empty cell does not change the color.
+- The stroke panel sets the size and the shape (Square or Round) of the pencil and the eraser.
+- **Blend** mixes a pencil color that has alpha with the color already in the cell. One stroke mixes each cell only one time.
+- When the pointer is over the canvas, an outline shows which cells the tool will change.
+- Undo/redo with the buttons or **Ctrl/Cmd + Z** / **Ctrl/Cmd + Shift + Z** (or **Ctrl + Y**). **Erase all** clears the canvas and is undoable too.
+- Zoom with the mouse wheel, the zoom buttons, or **+**, **-**, and **0**. Drag with the right mouse button to move the canvas.
+- A new grid size erases the drawing, so the page asks you to confirm first.
+- **Save PNG** downloads the drawing. The file name comes from the drawing name next to the size menu.
 
 ## Colors
 
-- The preview box shows the selected color and its alpha (opacity).
-- **Recently used** shows the last 5 colors you drew with, newest first. Click one to use that color and alpha again.
-- **Color wheel** (open by default): drag on the ring to choose the hue, and in the square to choose saturation (left to right) and brightness (bottom to top). Arrow keys also work; hold Shift for bigger steps.
-- **Advanced** (closed by default): sliders and number inputs for H, S, V, R, G, B, and A, and a hex input.
-- **Swatches** (closed by default): 36 ready-made colors.
-- Alpha mixes the pencil color with the color already in the cell, like a thin layer of watercolor. One stroke mixes each cell only one time. Cells never become transparent.
+- **Color wheel**: choose the hue, saturation, brightness, and alpha.
+- **Swatches**: ready-made colors below the canvas.
+- The row next to the swatches shows the last 5 colors you drew with.
 
-## Drafts
+## Not done yet
 
-- The Drafts section is on the left of the canvas and is open each time the page opens. You can close it with its title, but it opens again on the next visit. On narrow screens (720px and below), it is below the canvas and the drafts scroll sideways.
-- Click **Save draft** to keep a copy of the current canvas. You can save up to **4 drafts**; delete one to make room for another. Drafts show in the Drafts section, newest first, with a thumbnail, the canvas size, and the save time.
-- To open a draft, click it once to select it, then click it again. A dialog asks you to confirm. If the current canvas has unsaved work, a second dialog lets you save it first, load without saving, or cancel.
-- Loading a draft is one undo step, so **Ctrl/Cmd + Z** brings back the canvas from before the load.
-
-## Saving in the browser
-
-All three drawings and the selected size automatically save in this browser's local storage. Existing 64 × 64 drawings are preserved. Undo history lasts for the current session (up to 100 actions). Drafts, recently used colors, and the open/closed state of the color sections are also kept in local storage. Browser storage can be cleared, so download any drawing you want to keep. Saving drafts to the user's PDS (AT Protocol Personal Data Server) is planned for later work.
-
-Use **Delete** under a draft thumbnail to remove that saved snapshot from this browser. Deleting a draft leaves the current drawing and other drafts intact.
+- **Save** has no function yet. Its code goes in `save()` in `src/canvas/save.js`.
+- **New** and **History** in the header have no function yet.
+- The drawing is not saved in the browser, so a page reload loses it.
+- The drafts code (`src/drafts.js` and the files that build the drafts column) is not connected to the page yet.
 
 ## Login
 
@@ -54,7 +46,7 @@ The **Log in** button is at the top right of the page. It uses the AT Protocol O
 - The browser goes to your sign-in page. After you approve, it comes back to Pixelboard.
 - When you are logged in, the header shows your handle (for example `@you.bsky.social`) and a **Log out** button. If your PDS does not give a valid handle, the header shows a short form of your DID (your permanent AT Protocol id).
 - The session stays after a page reload. If the server ends the session, the header shows **Log in** again.
-- Drawing, drafts, and colors work the same when you are logged in or logged out.
+- Drawing and colors work the same when you are logged in or logged out.
 
 ### Local development
 
@@ -64,14 +56,13 @@ The **Log in** button is at the top right of the page. It uses the AT Protocol O
 
 ## Source
 
-- `src/pixelEditor.js` connects the page: drawing, tools, history, and auto-save.
-- Drawing: `src/pixels.js` (stroke interpolation so fast drags have no gaps, and cell color lookup), `src/brush.js` (brush footprint math), `src/brushPanel.js` and `src/brushOutline.js` (brush panel and hover outline).
-- Colors: everything is in `src/color/`. `main.js` is the main script of the folder and the only file the rest of the app imports. The other files support it: `color.js` (HSV, RGB, and hex conversion, and alpha blending), `pickerGeometry.js`, `pickerDrawing.js`, `colorPicker.js`, `colorChannels.js`, and `numberInput.js` (the color picker), `colorSections.js` (remembers open sections), `recentColors.js`, and `recentColorsRow.js`.
-- Drafts: `src/drafts.js` is the drafts API (`saveDraft`, `listDrafts`, `loadDraft`, `deleteDraft`). Today it uses local storage; a later version can use the PDS without changes to the UI. `src/draftsColumn.js`, `src/dialogs.js`, `src/draftDisplay.js`, and `src/unsaved.js` build the drafts column.
+- `index.html` holds the page layout, the styles, and a script that connects the modules.
+- Drawing: everything is in `src/canvas/`. `main.js` holds the color grid. `tools/` has the tools and the tool state, `UI/` builds the controls, and `history.js`, `zoom.js`, `stroke.js`, `floodFill.js`, `blend.js`, and `save.js` hold the logic.
+- Colors: everything is in `src/color/`. `main.js` holds the current color and is the only file the rest of the app imports. `UI/` builds the color wheel (iro.js), the swatches, the hex input, and the last used colors.
+- Drafts (not connected yet): `src/drafts.js` is the drafts API (`saveDraft`, `listDrafts`, `loadDraft`, `deleteDraft`). It uses local storage. `src/draftsColumn.js`, `src/dialogs.js`, `src/draftDisplay.js`, and `src/unsaved.js` build the drafts column.
 - Login: everything is in `src/Oauth/`. `main.js` is the main script of the folder and the only file the rest of the app imports. `oauthClient.js` is the real OAuth session. `clientId.js` makes the OAuth client id. `account.js` cleans and checks the handle and makes the name label. `UI/accountMenuUI.js` builds the account area in the header.
-- `src/style.css` provides the responsive layout.
 
-Files with only pure logic (no DOM) have unit tests in `tests/`. Vite provides development serving and production builds; the application has no runtime dependencies.
+Unit tests are in `tests/`. Vite provides development serving and production builds. The only runtime dependency is `@jaames/iro` (the color wheel).
 
 ## Commands
 

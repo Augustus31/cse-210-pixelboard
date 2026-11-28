@@ -4,86 +4,1125 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f4f4f2" />
-    <meta name="description" content="Pixel drawing editor with three canvas sizes, drawing tools, colors, and local drafts." />
     <title>Pixelboard</title>
-    <link rel="stylesheet" href="/src/style.css" />
+    <style>
+      /* Paper background, white frame, dark outline. */
+      :root {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #1e1e1e;
+        background: #f4f4f2;
+        font-synthesis: none;
+        --line: #1e1e1e;
+        --muted: #6b7280;
+        --accent: #1971c2;
+        --hand: "Comic Neue", "Segoe Print", "Bradley Hand", "Chalkboard SE", Georgia, serif;
+        /* The space between the edge of the window and the frame */
+        --page-gap: 16px;
+        /* The width of the frame on a wide screen */
+        --frame-width: 1100px;
+        /* The room for the canvas square: the window height less the other parts, in limits.
+           340px is the height of all the other parts: gaps, header, title row, swatches row, status.
+           The room is never smaller than 320px and never larger than 640px.
+           On a window that is too short for 320px (or at a high zoom), the page scrolls. */
+        --canvas-room: clamp(320px, 100vh - 340px, 640px);
+        /* The number of cells on the side of the largest grid size (256 x 256).
+           The canvas size is a multiple of this number, so each grid size in the size menu
+           gets a whole number of pixels for each cell, and the canvas size does not change
+           when the grid size changes. */
+        --grid-cells: 256;
+        /* The room is made a little smaller, so each cell is a whole number of pixels.
+           A cell with a part of a pixel makes the checkerboard and the colors disagree in Safari.
+           4px is the line of the canvas window (2 x 2px). */
+        --canvas-size: calc(round(down, var(--canvas-room) - 4px, var(--grid-cells) * 1px) + 4px);
+        /* The frame is never narrower than its content, so the canvas and the colors always fit.
+           108px is the column gap (48px), the side padding (2 x 28px), and the frame line (2 x 2px). */
+        --frame-min-width: calc(var(--canvas-size) + var(--colors-width) + 108px);
+        /* The width of the colors column at the right of the canvas */
+        --colors-width: 200px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      /* The page is at least as high as the window. It scrolls only when the content
+         does not fit: on a small window, or at a high zoom. */
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: var(--page-gap);
+      }
+
+      /* The frame is a column in the middle of the window. All content goes inside it. */
+      .frame {
+        width: min(var(--frame-width), 100%);
+        min-width: var(--frame-min-width);
+        /* The window height, less the gap above and below. The frame grows if the content is higher. */
+        min-height: calc(100vh - 2 * var(--page-gap));
+        margin: 0 auto;
+        background: white;
+        border: 2px solid var(--line);
+        /* Two rows: the header, then the page body that takes the remaining height */
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      /* The bar at the top of the frame: the name at the left, the links at the right. */
+      .site-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 28px 12px;
+        border-bottom: 2px solid var(--line);
+      }
+
+      .brand {
+        flex: none;
+        font-family: var(--hand);
+        font-size: 2.6rem;
+        font-weight: 400;
+        letter-spacing: .02em;
+        line-height: 1;
+        color: inherit;
+        text-decoration: none;
+      }
+
+      /* The right side of the header: the page links, then the account area. */
+      .site-nav {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        min-width: 0;
+        margin-left: 16px;
+      }
+
+      /* A header link looks like handwritten text, with no box around it. */
+      .nav-link {
+        flex: none;
+        padding: 4px 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 17px;
+        cursor: pointer;
+      }
+
+      .nav-link:hover:enabled {
+        text-decoration: underline;
+      }
+
+      .nav-link:disabled {
+        opacity: .4;
+        cursor: default;
+      }
+
+      /* The account area: the Log in link, or the user name and the Log out link. */
+      .account {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .account-user {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        min-width: 0;
+      }
+
+      /* A long user name gets shorter, so the header stays on one line. */
+      .account-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      /* The login form opens below the Log in link, over the page. It does not move the layout. */
+      .login-popover {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        z-index: 10;
+        width: 280px;
+        display: grid;
+        gap: 8px;
+        padding: 14px;
+        background: white;
+        border: 2px solid var(--line);
+        box-shadow: 0 4px 12px #0002;
+      }
+
+      .login-title {
+        margin: 0 0 4px;
+        font-family: var(--hand);
+        font-size: 18px;
+      }
+
+      .login-popover label {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .login-popover input {
+        width: 100%;
+        min-width: 0;
+        padding: 8px 12px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        font: inherit;
+        font-size: 12px;
+      }
+
+      .login-message {
+        margin: 0;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .login-message:empty {
+        display: none;
+      }
+
+      /* The dark button, for the main action of a form */
+      .primary {
+        justify-self: end;
+        padding: 8px 12px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        background: #1e1e1e;
+        color: white;
+        font-family: var(--hand);
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .primary:hover:enabled {
+        background: #343a40;
+      }
+
+      .primary:disabled {
+        opacity: .4;
+        cursor: default;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      /* The area below the header: the editor at the left, the colors at the right.
+         The two columns are together in the middle of the frame. */
+      .page-body {
+        min-height: 0;
+        padding: 36px 28px 28px;
+        display: grid;
+        grid-template-columns: var(--canvas-size) var(--colors-width);
+        justify-content: center;
+        align-content: start;
+        column-gap: 48px;
+      }
+
+      /* The editor column, from top to bottom: title row, canvas, swatches row, status. */
+      .editor {
+        display: grid;
+        grid-template-rows: 40px var(--canvas-size) 32px 20px;
+        row-gap: 14px;
+      }
+
+      /* The side column, from top to bottom: color wheel, tools.
+         It starts at the same height as the canvas (title row + row gap).
+         It is at least as high as the canvas. It grows if its content is higher. */
+      .colors {
+        margin-top: 54px;
+        min-height: var(--canvas-size);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      /* The tools panel below the color wheel: one group of controls above the next. */
+      .tool-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      /* A group of controls */
+      .tool-group {
+        display: grid;
+        gap: 6px;
+      }
+
+
+      /* All buttons in the panel: a dark outline, handwritten text, the icon before the text. */
+      .tool-panel button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 5px 8px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        background: white;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .tool-panel button:hover:enabled {
+        background: #f1f3f5;
+      }
+
+      /* The button of the active tool or the active stroke shape is dark. */
+      .tool-panel button[aria-pressed="true"] {
+        background: #1e1e1e;
+        color: white;
+      }
+
+      .tool-panel button:disabled {
+        opacity: .4;
+        cursor: default;
+      }
+
+      /* The four tool buttons are in two columns. */
+      .canvas-toolbar-tools {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      /* The stroke controls: the slider on the first line,
+         then the blend button and the two shape buttons. */
+      .canvas-stroke-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 6px;
+        align-items: center;
+      }
+
+      /* Less padding and smaller text, so the three buttons fit on one line */
+      .canvas-stroke-panel button {
+        padding: 5px 5px;
+        font-size: 14px;
+      }
+
+      /* The shape buttons show an icon. The 0px text is still read by screen readers. */
+      .canvas-stroke-panel .canvas-stroke-shape {
+        width: 44px;
+        height: 32px;
+        font-size: 0;
+      }
+
+      .canvas-stroke-panel .canvas-stroke-shape::before {
+        content: "";
+        display: block;
+        width: 12px;
+        height: 12px;
+        background: currentColor;
+      }
+
+      .canvas-stroke-panel .canvas-stroke-shape[data-shape="round"]::before {
+        border-radius: 50%;
+      }
+
+      /* A smaller blend image and check mark. !important overrides the inline style. */
+      .canvas-stroke-panel .canvas-blend-toggle {
+        gap: 4px !important;
+      }
+
+      .canvas-stroke-panel .canvas-blend-image {
+        flex: none;
+        width: 20px !important;
+        height: 5px !important;
+      }
+
+      .canvas-stroke-panel .canvas-blend-check svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      /* The first line of the stroke panel: the word "Size", then the slider */
+      .stroke-size-row {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .stroke-size-label {
+        flex: none;
+        font-family: var(--hand);
+        font-size: 15px;
+      }
+
+      /* The slider: a black line with a white square on it */
+      .canvas-stroke-slider {
+        flex: 1;
+        min-width: 0;
+        height: 20px;
+        margin: 0;
+        background: transparent;
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+      }
+
+      .canvas-stroke-slider::-webkit-slider-runnable-track {
+        height: 2px;
+        background: var(--line);
+        border: 0;
+      }
+
+      .canvas-stroke-slider::-moz-range-track {
+        height: 2px;
+        background: var(--line);
+        border: 0;
+      }
+
+      /* The margin centers the 14px square on the 2px line */
+      .canvas-stroke-slider::-webkit-slider-thumb {
+        width: 14px;
+        height: 14px;
+        margin-top: -6px;
+        background: white;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+
+      .canvas-stroke-slider::-moz-range-thumb {
+        box-sizing: border-box;
+        width: 14px;
+        height: 14px;
+        background: white;
+        border: 2px solid var(--line);
+        border-radius: 0;
+      }
+
+      .canvas-stroke-slider:active::-webkit-slider-thumb {
+        background: var(--line);
+      }
+
+      .canvas-stroke-slider:active::-moz-range-thumb {
+        background: var(--line);
+      }
+
+      .canvas-stroke-slider:focus-visible {
+        outline-offset: 2px;
+      }
+
+      /* Undo and Redo on the first line, Erase all on the second line. */
+      .canvas-history-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .canvas-history-buttons button:last-child {
+        grid-column: 1 / -1;
+        color: var(--muted);
+      }
+
+      /* The word "Zoom", then the zoom controls */
+      .zoom-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .zoom-label {
+        flex: none;
+        font-family: var(--hand);
+        font-size: 15px;
+      }
+
+      #zoom-controls {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* The zoom controls: zoom out, the percent, zoom in, reset. */
+      .canvas-zoom-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+
+      /* Narrow buttons, so the row fits on one line */
+      .canvas-zoom-controls button {
+        width: 30px;
+        padding: 5px 0;
+      }
+
+      .canvas-zoom-value {
+        flex: 1;
+        text-align: center;
+        font-family: var(--hand);
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* The title row: the drawing name, the size menu, Save, and Save PNG */
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+        border-bottom: 2px solid var(--line);
+      }
+
+      /* The drawing name has no box, so it looks like a title */
+      .title-input {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 26px;
+        line-height: 38px;
+      }
+
+      .title-input:focus-visible {
+        outline: none;
+        background: #f1f3f5;
+      }
+
+      /* The grid size menu, with its own arrow in place of the browser arrow */
+      .size-select {
+        flex: none;
+        height: 30px;
+        padding: 0 26px 0 8px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        background-color: white;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231e1e1e' stroke-width='1.6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 8px center;
+        background-size: 10px 6px;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 15px;
+        cursor: pointer;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+
+      .size-select:hover {
+        background-color: #f1f3f5;
+      }
+
+      /* Save and Save PNG: an icon, then the text */
+      .title-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 10px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        background: white;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .title-button:hover {
+        background: #f1f3f5;
+      }
+
+      /* A short window has a 256px canvas, so the buttons show only their icons */
+      @media (max-height: 855px) {
+        .title-row {
+          gap: 6px;
+        }
+
+        .title-button {
+          padding: 0 6px;
+        }
+
+        .title-button-text {
+          display: none;
+        }
+      }
+
+      /* The confirm message opens below the size menu, over the page */
+      .size-picker {
+        position: relative;
+        flex: none;
+      }
+
+      .size-confirm {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        z-index: 10;
+        width: 240px;
+        display: grid;
+        gap: 10px;
+        padding: 14px;
+        background: white;
+        border: 2px solid var(--line);
+        box-shadow: 0 4px 12px #0002;
+      }
+
+      .size-confirm-text {
+        margin: 0;
+        font-family: var(--hand);
+        font-size: 16px;
+      }
+
+      .size-confirm-buttons {
+        display: flex;
+        justify-content: end;
+        gap: 8px;
+      }
+
+      /* The light button, for Cancel */
+      .secondary {
+        padding: 8px 12px;
+        border: 2px solid var(--line);
+        border-radius: 0;
+        background: white;
+        color: inherit;
+        font-family: var(--hand);
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .secondary:hover {
+        background: #f1f3f5;
+      }
+
+      /* The colors row: used colors, a separator, then the swatches.
+         One grid holds all the squares, so they have the same size and equal spaces.
+         The columns are 26px wide, and smaller on a narrow canvas. */
+      .swatches-row {
+        display: grid;
+        grid-template-columns:
+          repeat(var(--used-color-count), minmax(0, 26px))
+          2px
+          repeat(var(--swatch-count), minmax(0, 26px));
+        grid-template-rows: 32px;
+        justify-content: space-between;
+        align-items: center;
+        column-gap: 4px;
+        --used-color-count: 5;
+        --swatch-count: 10;
+      }
+
+      /* The groups do not make their own boxes. Their squares go directly into the grid. */
+      .used-colors,
+      .used-slots,
+      #used-colors-line,
+      .last-used-colors,
+      #swatches,
+      .swatches-row .swatch-row {
+        display: contents !important;
+      }
+
+      /* Each square fills its column. !important overrides the swatch inline size. */
+      .swatches-row .swatch-color,
+      .last-used-color,
+      .used-slot {
+        grid-row: 1;
+        width: 100% !important;
+        height: auto !important;
+        aspect-ratio: 1;
+      }
+
+      /* An empty place for a used color */
+      .used-slot {
+        border: 1px dashed var(--muted);
+      }
+
+      /* A used color, with a checkerboard below for alpha */
+      .last-used-color {
+        position: relative;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        overflow: hidden;
+        cursor: pointer;
+        background: repeating-conic-gradient(#ddd 0 25%, white 0 50%) 0 0 / 10px 10px;
+      }
+
+      .last-used-color::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--color);
+      }
+
+      /* A used color goes above the empty place in its column. The newest is first. */
+      .used-slot:nth-child(1),
+      .last-used-color:nth-child(1) {
+        grid-column: 1;
+      }
+
+      .used-slot:nth-child(2),
+      .last-used-color:nth-child(2) {
+        grid-column: 2;
+      }
+
+      .used-slot:nth-child(3),
+      .last-used-color:nth-child(3) {
+        grid-column: 3;
+      }
+
+      .used-slot:nth-child(4),
+      .last-used-color:nth-child(4) {
+        grid-column: 4;
+      }
+
+      .used-slot:nth-child(5),
+      .last-used-color:nth-child(5) {
+        grid-column: 5;
+      }
+
+      /* A short 2px line between the used colors and the swatches */
+      .color-separator {
+        grid-row: 1;
+        grid-column: calc(var(--used-color-count) + 1);
+        width: 2px;
+        height: 22px;
+        background: var(--line);
+      }
+
+      /* The swatches start in the column after the separator */
+      .swatches-row .swatch-color:first-child {
+        grid-column: calc(var(--used-color-count) + 2);
+      }
+
+      /* A part that has no content yet. The dashed line and the label show where it is. */
+      .placeholder {
+        border: 1px dashed var(--muted);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* The window of the drawing canvas. It is always a square, and it has a solid line.
+         It hides the canvas parts that are outside it. */
+      .canvas-stage {
+        border: 2px solid var(--line);
+        background: #f4f4f2;
+        overflow: hidden;
+        touch-action: none;
+      }
+
+      /* The stage holds the checkerboard, the canvas, and the hover outline.
+         display: grid puts the three in the same position, one above the other. */
+      #stage {
+        display: grid;
+        width: fit-content;
+        cursor: crosshair;
+        touch-action: none;
+      }
+    </style>
   </head>
   <body>
     <div class="frame">
-    <header class="site-header"><a class="brand" href="./">Pixelboard</a>
-      <div class="account" role="group" aria-label="Account">
-        <button id="login-button" type="button" aria-expanded="false" aria-controls="login-popover" disabled>Log in</button>
-        <div id="account-user" class="account-user" hidden><span id="account-name" class="account-name"></span><button id="logout-button" type="button">Log out</button></div>
-        <form id="login-popover" class="login-popover" aria-labelledby="login-title" hidden>
-          <p id="login-title" class="login-title">Log in with Bluesky</p>
-          <label for="login-handle">Handle</label>
-          <input id="login-handle" type="text" placeholder="you.bsky.social" autocapitalize="none" autocomplete="username" spellcheck="false" />
-          <p id="login-message" class="login-message" role="status"></p>
-          <button id="login-continue" class="primary" type="submit">Continue</button>
-        </form>
-      </div>
-    </header>
-    <main>
-      <div class="workspace">
-        <details class="card drafts-column" open>
-          <summary id="drafts-heading">Drafts</summary>
-          <button id="save-draft" class="primary" type="button">Save draft</button>
-          <p id="draft-limit" class="drafts-empty" role="status"></p>
-          <ul id="draft-list" class="draft-list" aria-label="Saved drafts, newest first"></ul>
-          <p id="drafts-empty" class="drafts-empty">No saved drafts.</p>
-        </details>
-        <section class="drawing-panel" aria-label="Drawing workspace">
-          <section class="editor-actions"><label class="size-control" for="canvas-size">Canvas size<select id="canvas-size"><option value="64">64 × 64</option><option value="40">40 × 40</option><option value="25">25 × 25</option></select></label><button id="download" class="primary"><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 14v4h14v-4"/></svg><span>Download PNG</span></button></section>
-          <div class="canvas-stage"><div class="canvas-wrap"><canvas id="drawing" width="64" height="64" tabindex="0" aria-label="64 by 64 drawing canvas. Drag to draw, or use arrow keys to move and Space to paint."></canvas><div id="grid-overlay" aria-hidden="true"></div><div id="cursor" hidden aria-hidden="true"></div><div id="brush-outline" hidden aria-hidden="true"><svg viewBox="0 0 64 64" preserveAspectRatio="none"><path class="outline-light" /><path class="outline-dark" /></svg></div></div></div>
-          <div class="canvas-toolbar"><div class="tools" role="group" aria-label="Drawing tools"><button id="pencil" class="active" aria-pressed="true" aria-expanded="false" aria-controls="brush-panel" title="Pencil (P)"><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 13-1 5 5-1L18 7l-4-4Z"/><path d="m12 5 4 4"/></svg><span>Pencil</span></button><button id="eraser" aria-pressed="false" aria-expanded="false" aria-controls="brush-panel" title="Eraser (E)"><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 11 8-8a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-8 8H7l-4-4a2 2 0 0 1 1-2Z"/><path d="m8 7 7 7M10 17h8"/></svg><span>Eraser</span></button><button id="clear" title="Erase every pixel on the current canvas (undoable)">Erase all</button><button id="eyedropper" aria-pressed="false" title="Eyedropper (I): click a cell to use its color"><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 5 5M11 6l-7 7-1 5 5-1 7-7M14 3l3 3"/></svg><span>Eyedropper</span></button></div><div class="history-buttons"><button id="undo" disabled><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5 3 9l4 4M3 9h9a5 5 0 0 1 0 10"/></svg> Undo</button><button id="redo" disabled><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 5 4 4-4 4M17 9H8a5 5 0 0 0 0 10"/></svg> Redo</button></div><label class="grid-toggle"><input id="grid" type="checkbox" checked /> Show grid</label>
-            <div id="brush-panel" class="brush-panel" role="group" aria-label="Brush settings" hidden>
-              <label class="brush-label" for="brush-size-range">Size</label>
-              <div class="brush-size-row"><input type="range" id="brush-size-range" min="1" max="16" step="1" value="1" aria-label="Brush size" /><input type="number" id="brush-size-number" min="1" max="16" step="1" value="1" aria-label="Brush size number" /><span id="brush-size-max">/ 16</span></div>
-              <div class="brush-shape" role="group" aria-label="Brush shape"><button type="button" data-shape="square" aria-pressed="true">■ Square</button><button type="button" data-shape="round" aria-pressed="false">● Round</button></div>
+      <header class="site-header">
+        <a class="brand" href="./">Pixelboard</a>
+        <nav class="site-nav" aria-label="Page">
+          <!-- New and History have no function yet. -->
+          <button id="new-button" class="nav-link" type="button">New</button>
+          <button id="history-button" class="nav-link" type="button">History</button>
+          <div class="account" role="group" aria-label="Account">
+            <button id="login-button" class="nav-link" type="button" aria-expanded="false"
+              aria-controls="login-popover" disabled>Log in</button>
+            <div id="account-user" class="account-user" hidden>
+              <span id="account-name" class="account-name"></span>
+              <button id="logout-button" class="nav-link" type="button">Log out</button>
+            </div>
+            <form id="login-popover" class="login-popover" aria-labelledby="login-title" hidden>
+              <p id="login-title" class="login-title">Log in with Bluesky</p>
+              <label for="login-handle">Handle</label>
+              <input id="login-handle" type="text" placeholder="you.bsky.social"
+                autocapitalize="none" autocomplete="username" spellcheck="false" />
+              <p id="login-message" class="login-message" role="status"></p>
+              <button id="login-continue" class="primary" type="submit">Continue</button>
+            </form>
+          </div>
+        </nav>
+      </header>
+      <main class="page-body">
+        <section class="editor" aria-label="Drawing workspace">
+          <div class="title-row">
+            <input id="title-input" class="title-input" type="text" value="Untitled"
+              aria-label="Drawing name" spellcheck="false" maxlength="60" />
+            <div class="size-picker">
+              <select id="size-select" class="size-select" aria-label="Grid size">
+                <option value="32">32 × 32</option>
+                <option value="64">64 × 64</option>
+                <option value="128">128 × 128</option>
+                <option value="256">256 × 256</option>
+              </select>
+              <div id="size-confirm" class="size-confirm" role="alertdialog"
+                aria-labelledby="size-confirm-text" hidden>
+                <p id="size-confirm-text" class="size-confirm-text">A new size erases the drawing.</p>
+                <div class="size-confirm-buttons">
+                  <button id="size-cancel" class="secondary" type="button">Cancel</button>
+                  <button id="size-accept" class="primary" type="button">Change size</button>
+                </div>
+              </div>
+            </div>
+            <!-- Save has no function yet. Its code is save() in src/canvas/save.js. -->
+            <button id="save-button" class="title-button" type="button" aria-label="Save">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+              </svg>
+              <span class="title-button-text">Save</span>
+            </button>
+            <button id="save-png-button" class="title-button" type="button" aria-label="Save PNG">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 3v10M6 9l4 4 4-4M3 17h14"/>
+              </svg>
+              <span class="title-button-text">Save PNG</span>
+            </button>
+          </div>
+          <div id="viewport" class="canvas-stage"><div id="stage"></div></div>
+          <div class="swatches-row">
+            <div class="used-colors">
+              <!-- The page script adds the empty places. -->
+              <div id="used-slots" class="used-slots" aria-hidden="true"></div>
+              <div id="used-colors-line"></div>
+            </div>
+            <span class="color-separator" aria-hidden="true"></span>
+            <div id="swatches"></div>
+          </div>
+          <div id="status" class="status-row placeholder" role="status">status</div>
+        </section>
+        <aside class="colors" aria-label="Colors and tools">
+          <div id="color-wheel"></div>
+          <div class="tool-panel">
+            <div class="tool-group">
+              <div id="toolbar"></div>
+            </div>
+            <div class="tool-group">
+              <div id="stroke-panel"></div>
+            </div>
+            <div class="tool-group">
+              <div id="history-buttons"></div>
+            </div>
+            <div class="zoom-row">
+              <span class="zoom-label">Zoom</span>
+              <div id="zoom-controls"></div>
             </div>
           </div>
-          <div class="canvas-footer"><span id="position">64 × 64 pixels</span><div class="zoom-controls"><button id="zoom-out" title="Zoom out">−</button><span id="zoom-value">100%</span><button id="zoom-in" title="Zoom in">+</button><button id="zoom-reset" title="Reset zoom"><svg class="control-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a7 7 0 1 1 0 5M3 3v5h5"/></svg></button></div></div>
-        </section>
-        <aside aria-label="Colors">
-          <section class="card colors-card">
-            <div class="section-heading"><h2>Colors</h2></div>
-            <div class="recent-colors"><span id="recent-label" class="recent-label">Recently used</span><div id="recent-list" class="recent-list" role="group" aria-labelledby="recent-label"></div><p id="recent-empty" class="recent-empty">No recent colors.</p></div>
-            <details class="color-section" data-section="wheel" open>
-              <summary>Color wheel</summary>
-              <div id="color-wheel" class="color-wheel">
-                <canvas id="hue-ring" tabindex="0" role="slider" aria-label="Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></canvas>
-                <canvas id="sv-square" tabindex="0" role="slider" aria-label="Saturation and brightness. Left and right change saturation, up and down change brightness." aria-valuetext=""></canvas>
-                <span id="hue-marker" class="picker-marker" aria-hidden="true"></span>
-                <span id="sv-marker" class="picker-marker" aria-hidden="true"></span>
-              </div>
-              <details class="color-section advanced-section" data-section="advanced">
-                <summary>Advanced</summary>
-                <div id="channel-list" class="channel-list"></div>
-                <div class="hex-row"><label for="hex-input">Hex</label><input id="hex-input" type="text" maxlength="7" spellcheck="false" autocomplete="off" /></div>
-              </details>
-            </details>
-            <details class="color-section" data-section="swatches">
-              <summary>Swatches <span id="color-count"></span></summary>
-              <div id="palette" aria-label="Color palette"></div>
-            </details>
-          </section>
         </aside>
-      </div>
-      <footer class="page-footer"><span id="save-status" role="status">Saved locally in this browser.</span></footer>
-    </main>
+      </main>
     </div>
-    <dialog id="load-dialog" class="draft-dialog" aria-labelledby="load-dialog-title">
-      <form method="dialog">
-        <p id="load-dialog-title">Load this draft? It will replace the current canvas.</p>
-        <div class="dialog-buttons"><button value="cancel">Cancel</button><button value="load" class="primary" autofocus>Load</button></div>
-      </form>
-    </dialog>
-    <dialog id="unsaved-dialog" class="draft-dialog" aria-labelledby="unsaved-dialog-title">
-      <form method="dialog">
-        <p id="unsaved-dialog-title">Your current canvas is not saved.</p>
-        <div class="dialog-buttons"><button value="cancel">Cancel</button><button value="discard">Load without saving</button><button value="save" class="primary" autofocus>Save, then load</button></div>
-      </form>
-    </dialog>
-    <script type="module" src="/src/pixelEditor.js"></script>
+    <script type="module">
+      import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
+      import {
+        grid, gridWidth, gridHeight, setGridSize, EMPTY_CELL,
+        createCheckerboard, createCanvas, subscribe as subscribeToGrid,
+      } from './src/canvas/main.js';
+      import { beginStep, endStep, clearHistory } from './src/canvas/history.js';
+      import { save, savePng } from './src/canvas/save.js';
+      import { createPointerInput } from './src/canvas/UI/pointerInputUI.js';
+      import { createStrokeOutline } from './src/canvas/UI/strokeOutlineUI.js';
+      import { createToolbar } from './src/canvas/UI/toolbarUI.js';
+      import { createStrokePanel } from './src/canvas/UI/strokePanelUI.js';
+      import { createBlendToggle } from './src/canvas/UI/blendToggleUI.js';
+      import { createHistoryButtons } from './src/canvas/UI/historyButtonsUI.js';
+      import { createShortcuts } from './src/canvas/UI/shortcutsUI.js';
+      import { createZoom } from './src/canvas/UI/zoomUI.js';
+      import { createZoomControls } from './src/canvas/UI/zoomControlsUI.js';
+      import { resetZoom } from './src/canvas/zoom.js';
+      import { createColorWheel, createSwatch, createLastUsedColors } from './src/color/main.js';
+      import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
+      import { tool } from './src/canvas/tools/main.js';
+
+      // Messages from the login go to the status line below the canvas.
+      const statusElement = document.getElementById('status');
+      function showStatus(message) {
+        statusElement.textContent = message;
+      }
+
+      createAccountMenu({ initAuth, signIn, signOut, showStatus });
+
+      // --- colors ---
+
+      // The color wheel and its alpha bar change the central color. The pencil and the
+      // fill tool paint with the central color. The width is the same as --colors-width.
+      const COLOR_WHEEL_WIDTH = 200;
+      createColorWheel('#color-wheel', { width: COLOR_WHEEL_WIDTH });
+
+      // The swatches below the canvas. The CSS fits their size to the row.
+      const SWATCH_SIZE = 26;
+      createSwatch('#swatches', { size: SWATCH_SIZE });
+
+      // The used colors at the left of the swatches. The CSS uses the counts for its columns.
+      const USED_COLOR_COUNT = 5;
+      const colorsRow = document.querySelector('.swatches-row');
+      colorsRow.style.setProperty('--used-color-count', String(USED_COLOR_COUNT));
+      colorsRow.style.setProperty('--swatch-count', String(DEFAULT_SWATCH_COLORS.length));
+
+      // One empty place for each used color
+      const usedSlots = document.getElementById('used-slots');
+      for (let index = 0; index < USED_COLOR_COUNT; index += 1) {
+        const slot = document.createElement('span');
+        slot.className = 'used-slot';
+        usedSlots.append(slot);
+      }
+
+      const lastUsedColors = createLastUsedColors('#used-colors-line', { max: USED_COLOR_COUNT });
+
+      // A pencil or fill stroke adds the central color to the used colors
+      function rememberUsedColor() {
+        if (tool === 'pencil') {
+          lastUsedColors.remember();
+        }
+        if (tool === 'fill') {
+          lastUsedColors.remember();
+        }
+      }
+
+      // --- title row ---
+
+      // The grid size menu shows the current grid size
+      const sizeSelect = document.getElementById('size-select');
+      function showGridSize() {
+        sizeSelect.value = String(gridWidth);
+      }
+      showGridSize();
+
+      // Show the size again when the grid changes
+      subscribeToGrid(showGridSize);
+
+      // True when one or more cells have a color
+      function hasDrawing() {
+        for (const cells of grid) {
+          for (const cellColor of cells) {
+            if (cellColor !== EMPTY_CELL) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      // --- canvas ---
+
+      const viewport = document.getElementById('viewport');
+      const stage = document.getElementById('stage');
+
+      let checkerboard = null;
+      let canvas = null;
+      let strokeOutline = null;
+
+      // The inner width of the viewport when the components were made, in pixels
+      let builtViewportSize = 0;
+
+      // The width and height of one cell on screen when the components were made, in pixels
+      let builtCellSize = 1;
+
+      // Makes the canvas components with a cell size that fits the viewport.
+      // The CSS makes the viewport a multiple of the largest grid size, so it does not
+      // change size with the grid size.
+      function makeComponents() {
+        let longerSide = gridWidth;
+        if (gridHeight > gridWidth) {
+          longerSide = gridHeight;
+        }
+
+        builtViewportSize = viewport.clientWidth;
+
+        // A whole number of pixels for each cell. A part of a pixel makes the checkerboard
+        // and the colors disagree in Safari.
+        let cellSize = Math.floor(builtViewportSize / longerSide);
+        if (cellSize < 1) {
+          cellSize = 1;
+        }
+        builtCellSize = cellSize;
+
+        // Checkerboard first, then the canvas above it, then the hover outline at the top.
+        // The checkerboard has one square for each cell.
+        checkerboard = createCheckerboard(stage, { cellSize });
+        canvas = createCanvas(stage, { cellSize });
+        strokeOutline = createStrokeOutline(stage, { cellSize });
+      }
+
+      function removeComponents() {
+        checkerboard.destroy();
+        canvas.destroy();
+        strokeOutline.destroy();
+      }
+
+      makeComponents();
+
+      // Zoom and pan: the viewport is the window, and the stage is the content that moves.
+      // Wheel: zoom. Right button drag: pan.
+      const zoom = createZoom(viewport, stage);
+
+      // The components have a fixed cell size, so a new viewport size makes them again.
+      // The grid keeps its colors.
+      function onViewportResize() {
+        if (viewport.clientWidth === builtViewportSize) {
+          return;
+        }
+        removeComponents();
+        makeComponents();
+
+        // The stage has a new size, so the zoom reads the sizes again
+        zoom.measure();
+        resetZoom();
+      }
+      const viewportObserver = new ResizeObserver(onViewportResize);
+      viewportObserver.observe(viewport);
+
+      // A new grid size starts a new empty image. The canvas keeps its size on screen.
+      function applyGridSize(size) {
+        removeComponents();
+        setGridSize(size, size);
+
+        // Undo steps from the old size do not fit the new grid
+        clearHistory();
+
+        makeComponents();
+        zoom.measure();
+        resetZoom();
+
+        // Give the focus back to the page, so the next click starts a stroke
+        sizeSelect.blur();
+      }
+
+      // The confirm message is part of the page, because a browser dialog can take
+      // the first click on the canvas after it closes.
+      const sizeConfirm = document.getElementById('size-confirm');
+      const sizeCancelButton = document.getElementById('size-cancel');
+      const sizeAcceptButton = document.getElementById('size-accept');
+
+      // The size that the user selected, while the confirm message is open
+      let pendingSize = null;
+
+      function closeSizeConfirm() {
+        sizeConfirm.hidden = true;
+        pendingSize = null;
+      }
+
+      function onSizeChange() {
+        const size = Number(sizeSelect.value);
+
+        // Ask first when there is a drawing. The menu keeps the current size until then.
+        if (hasDrawing()) {
+          pendingSize = size;
+          showGridSize();
+          sizeConfirm.hidden = false;
+          sizeAcceptButton.focus();
+          return;
+        }
+
+        applyGridSize(size);
+      }
+      sizeSelect.addEventListener('change', onSizeChange);
+
+      function onSizeAccept() {
+        const size = pendingSize;
+        closeSizeConfirm();
+        applyGridSize(size);
+        showGridSize();
+      }
+      sizeAcceptButton.addEventListener('click', onSizeAccept);
+
+      function onSizeCancel() {
+        closeSizeConfirm();
+        sizeSelect.focus();
+      }
+      sizeCancelButton.addEventListener('click', onSizeCancel);
+
+      // Escape closes the confirm message, the same as Cancel
+      function onSizeConfirmKey(event) {
+        if (event.key === 'Escape') {
+          onSizeCancel();
+        }
+      }
+      sizeConfirm.addEventListener('keydown', onSizeConfirmKey);
+
+      // --- save ---
+
+      // The code is in src/canvas/save.js. Save has no function yet.
+      const titleInput = document.getElementById('title-input');
+
+      function onSave() {
+        save({ title: titleInput.value });
+      }
+      document.getElementById('save-button').addEventListener('click', onSave);
+
+      function onSavePng() {
+        savePng({ title: titleInput.value, cellSize: builtCellSize, onError: showStatus });
+      }
+      document.getElementById('save-png-button').addEventListener('click', onSavePng);
+
+      // --- tools ---
+
+      createToolbar('#toolbar');
+
+      // The stroke panel without the size number. The blend button goes in its place.
+      const strokePanel = createStrokePanel('#stroke-panel', { showSizeInput: false });
+      const blendToggle = createBlendToggle('#stroke-panel');
+      const firstShapeButton = strokePanel.element.querySelector('.canvas-stroke-shape');
+      strokePanel.element.insertBefore(blendToggle.element, firstShapeButton);
+
+      // The word "Size" and the slider share the first line of the panel
+      const sizeSlider = strokePanel.element.querySelector('.canvas-stroke-slider');
+      sizeSlider.id = 'stroke-size-slider';
+
+      const sizeRow = document.createElement('div');
+      sizeRow.className = 'stroke-size-row';
+
+      const sizeLabel = document.createElement('label');
+      sizeLabel.className = 'stroke-size-label';
+      sizeLabel.htmlFor = 'stroke-size-slider';
+      sizeLabel.textContent = 'Size';
+
+      strokePanel.element.insertBefore(sizeRow, sizeSlider);
+      sizeRow.append(sizeLabel);
+      sizeRow.append(sizeSlider);
+
+      createHistoryButtons('#history-buttons');
+      createZoomControls('#zoom-controls');
+
+      // P, E, I, F, Ctrl+Z, + - 0
+      createShortcuts();
+
+      // The pointer input sends the pointer events on the stage to the active tool.
+      // getCanvasRect reads `canvas` at each event, so it works after a size change.
+      createPointerInput(stage, {
+        getCanvasRect: () => canvas.element.getBoundingClientRect(),
+        onHover: (cell) => strokeOutline.show(cell),
+        onLeave: () => strokeOutline.hide(),
+
+        // One stroke is one undo step
+        onStrokeStart: () => {
+          beginStep();
+          rememberUsedColor();
+        },
+        onStrokeEnd: endStep,
+      });
+    </script>
   </body>
 </html>
