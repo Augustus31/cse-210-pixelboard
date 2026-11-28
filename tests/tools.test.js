@@ -5,7 +5,7 @@ import {
 } from '../src/canvas/main.js';
 import { color, setColor } from '../src/color/main.js';
 import {
-  setTool, setStrokeSize, setStrokeShape, toolDown, toolMove,
+  tool, setTool, setStrokeSize, setStrokeShape, toolDown, toolMove, toolUp,
 } from '../src/canvas/tools/main.js';
 
 // Shared module state: each test starts from an empty 6 x 5 grid and a red size 1 stroke.
@@ -13,6 +13,9 @@ const RED = '#ff0000ff';
 const BLUE = '#0000ffff';
 
 function start(toolName) {
+
+  // Stop the stroke of the test before, so each test starts a new stroke
+  toolUp();
   setGridSize(6, 5);
   setColor(RED);
   setStrokeSize(1);
@@ -80,6 +83,44 @@ describe('eyedropper', () => {
     start('eyedropper');
     toolDown({ row: -1, column: 0 });
     assert.equal(color, RED);
+  });
+
+  test('an empty cell keeps the central color', () => {
+    start('eyedropper');
+    toolDown({ row: 2, column: 3 });
+    assert.equal(color, RED);
+  });
+
+  test('after a pick, pointer up goes back to the tool before the eyedropper', () => {
+    start('fill');
+    setTool('eyedropper');
+    setCell(2, 3, BLUE);
+    toolDown({ row: 2, column: 3 });
+    assert.equal(tool, 'eyedropper');
+    toolUp();
+    assert.equal(tool, 'fill');
+  });
+
+  test('a drag that picks a color and ends on an empty cell goes back', () => {
+    start('eraser');
+    setTool('eyedropper');
+    setCell(2, 3, BLUE);
+    toolDown({ row: 2, column: 3 });
+    toolMove({ row: 2, column: 3 }, { row: 2, column: 4 });
+    toolUp();
+    assert.equal(color, BLUE);
+    assert.equal(tool, 'eraser');
+  });
+
+  test('when no color is picked, the eyedropper stays active', () => {
+    start('pencil');
+    setTool('eyedropper');
+    toolDown({ row: 2, column: 3 });
+    toolUp();
+    assert.equal(tool, 'eyedropper');
+    toolDown({ row: -1, column: 0 });
+    toolUp();
+    assert.equal(tool, 'eyedropper');
   });
 });
 

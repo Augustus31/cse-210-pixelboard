@@ -95,11 +95,17 @@ describe('subscribe', () => {
     resetTools();
     const record = makeListener();
     setTool('eraser');
-    assert.deepEqual(record.lastState, { tool: 'eraser', strokeSize: 1, strokeShape: 'square' });
+    assert.deepEqual(record.lastState, {
+      tool: 'eraser', strokeSize: 1, strokeShape: 'square', blend: true,
+    });
     setStrokeSize(4);
-    assert.deepEqual(record.lastState, { tool: 'eraser', strokeSize: 4, strokeShape: 'square' });
+    assert.deepEqual(record.lastState, {
+      tool: 'eraser', strokeSize: 4, strokeShape: 'square', blend: true,
+    });
     setStrokeShape('round');
-    assert.deepEqual(record.lastState, { tool: 'eraser', strokeSize: 4, strokeShape: 'round' });
+    assert.deepEqual(record.lastState, {
+      tool: 'eraser', strokeSize: 4, strokeShape: 'round', blend: true,
+    });
     assert.equal(record.callCount, 3);
     record.unsubscribe();
   });
