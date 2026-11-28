@@ -1,6 +1,5 @@
 /**
- * The stroke controls of the pencil and the eraser: a size slider, a size number input,
- * and two shape buttons.
+ * The stroke controls of the pencil and the eraser.
  * @module canvas/UI/strokePanelUI
  */
 import {
@@ -8,25 +7,23 @@ import {
 } from '../tools/main.js';
 import { STROKE_SHAPES } from '../stroke.js';
 
-// The text on each shape button
 const SHAPE_LABELS = {
   square: 'Square',
   round: 'Round',
 };
 
-// The smallest stroke size, in cells
+// In cells
 const MIN_SIZE = 1;
 
 /**
- * Makes the stroke controls inside a given container.
- * The controls show the stroke state, also when it changes from other code.
- * @param {HTMLElement|string} container - The element (or a CSS selector) that holds the controls
+ * The controls also change when other code changes the stroke.
+ * @param {HTMLElement|string} container - An element or a CSS selector
  * @param {Object} [options]
- * @param {number} [options.maxSize=16] - The largest stroke size that the input accepts, in cells
+ * @param {number} [options.maxSize=16] - In cells
+ * @param {boolean} [options.showSizeInput=true] - false shows only the slider and the shapes
  * @returns {{element: HTMLElement, destroy: () => void}}
- *   The controls, and a function that removes the controls
  */
-export function createStrokePanel(container, { maxSize = 16 } = {}) {
+export function createStrokePanel(container, { maxSize = 16, showSizeInput = true } = {}) {
   let containerElement = container;
   if (typeof container === 'string') {
     containerElement = document.querySelector(container);
@@ -48,7 +45,6 @@ export function createStrokePanel(container, { maxSize = 16 } = {}) {
   sizeSlider.setAttribute('aria-label', 'Stroke size');
   element.append(sizeSlider);
 
-  // The slider gives only whole numbers from MIN_SIZE to maxSize
   function onSliderInput() {
     setStrokeSize(Number(sizeSlider.value));
   }
@@ -63,9 +59,10 @@ export function createStrokePanel(container, { maxSize = 16 } = {}) {
   sizeInput.max = String(maxSize);
   sizeInput.step = '1';
   sizeInput.setAttribute('aria-label', 'Stroke size number');
-  element.append(sizeInput);
+  if (showSizeInput) {
+    element.append(sizeInput);
+  }
 
-  // Changes the typed text to a whole number from MIN_SIZE to maxSize.
   // Text that is not a number gives the current stroke size.
   function sizeFromText(text) {
     const typedNumber = Number(text);
@@ -94,10 +91,8 @@ export function createStrokePanel(container, { maxSize = 16 } = {}) {
 
   // --- shape buttons ---
 
-  // The button of each shape, by shape name
   const shapeButtons = {};
 
-  // Makes one shape button. A click makes its shape the stroke shape.
   function createShapeButton(shape) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -119,8 +114,6 @@ export function createStrokePanel(container, { maxSize = 16 } = {}) {
     element.append(button);
   }
 
-  // Shows the stroke size in the slider and the number input,
-  // and the button of the stroke shape as pressed
   function show(size, activeShape) {
     sizeSlider.value = String(size);
     sizeInput.value = String(size);
@@ -134,7 +127,6 @@ export function createStrokePanel(container, { maxSize = 16 } = {}) {
   show(strokeSize, strokeShape);
   containerElement.append(element);
 
-  // show the stroke state again each time the tool state changes
   function onToolChange(state) {
     show(state.strokeSize, state.strokeShape);
   }
