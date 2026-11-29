@@ -4,7 +4,8 @@ import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores(["dist/", "node_modules/"]),
+  // archive/ holds old code that is not in use and is not maintained
+  globalIgnores(["dist/", "node_modules/", "archive/"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
