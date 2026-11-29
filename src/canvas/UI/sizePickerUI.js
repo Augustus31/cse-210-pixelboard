@@ -1,5 +1,6 @@
 /**
- * menu to pick the grid size, and a confirm message when the user has a drawing and changes the size.
+ * menu to pick the grid size, and a confirm message when the user has a drawing
+ * and changes the size.
  * @module canvas/UI/sizePickerUI
  */
 import { gridWidth, hasDrawing, subscribe } from '../main.js';
