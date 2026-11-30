@@ -77,7 +77,7 @@
           <div id="status" class="status-row" role="status"></div>
         </section>
         <aside class="colors" aria-label="Colors and tools">
-          <div id="color-wheel"></div>
+          <div id="color-picker"></div>
           <div class="tool-panel">
             <div class="tool-group">
               <div id="toolbar"></div>
@@ -110,7 +110,7 @@
       import { createHistoryButtons } from './src/canvas/UI/historyButtonsUI.js';
       import { createShortcuts } from './src/canvas/UI/shortcutsUI.js';
       import { createZoomControls } from './src/canvas/UI/zoomControlsUI.js';
-      import { createColorWheel, createSwatch, createLastUsedColors } from './src/color/main.js';
+      import { createColorPicker, createSwatch, createLastUsedColors } from './src/color/main.js';
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
@@ -148,22 +148,22 @@
 
       // --- colors ---
 
-      // The color wheel and its alpha bar change the central color. The pencil and the
-      // fill tool paint with the central color. The wheel is as wide as the colors column.
-      // The column grows with the canvas (--colors-width), so the wheel follows its width.
-      const colorWheelElement = document.getElementById('color-wheel');
-      let colorWheelWidth = colorWheelElement.clientWidth;
-      const colorWheel = createColorWheel(colorWheelElement, { width: colorWheelWidth });
+      // The color picker changes the central color. The pencil and the fill tool paint with
+      // the central color. The picker is as wide as the colors column. The column grows with
+      // the canvas (--colors-width), so the picker follows its width.
+      const colorPickerElement = document.getElementById('color-picker');
+      let colorPickerWidth = colorPickerElement.clientWidth;
+      const colorPicker = createColorPicker(colorPickerElement, { width: colorPickerWidth });
 
       function onColorColumnResize() {
-        const newWidth = colorWheelElement.clientWidth;
-        if (newWidth === colorWheelWidth) {
+        const newWidth = colorPickerElement.clientWidth;
+        if (newWidth === colorPickerWidth) {
           return;
         }
-        colorWheelWidth = newWidth;
-        colorWheel.picker.resize(newWidth);
+        colorPickerWidth = newWidth;
+        colorPicker.resize(newWidth);
       }
-      new ResizeObserver(onColorColumnResize).observe(colorWheelElement);
+      new ResizeObserver(onColorColumnResize).observe(colorPickerElement);
 
       // The swatches below the canvas. The CSS fits their size to the row.
       const SWATCH_SIZE = 26;
