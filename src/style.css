@@ -203,26 +203,54 @@ body {
   display: none;
 }
 
-/* The dark button, for the main action of a form */
-.primary {
-  justify-self: end;
-  padding: 8px 12px;
+/* The standard button: a dark outline, handwritten text, the icon before the text.
+   Add the class "button" to a button. Other classes only change its size or place. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
   border: 2px solid var(--line);
   border-radius: 0;
-  background: #1e1e1e;
-  color: white;
+  background: white;
+  color: inherit;
   font-family: var(--hand);
   font-size: 15px;
   cursor: pointer;
 }
 
-.primary:hover:enabled {
+.button:hover:enabled {
+  background: #f1f3f5;
+}
+
+/* A dark button: the main action of a form ("primary"), or a pressed button,
+   for example the active tool. On hover it stays dark, a little lighter. */
+.button.primary,
+.button[aria-pressed="true"] {
+  background: #1e1e1e;
+  color: white;
+}
+
+.button.primary:hover:enabled,
+.button[aria-pressed="true"]:hover:enabled {
   background: #343a40;
 }
 
-.primary:disabled {
+.button:disabled {
   opacity: .4;
   cursor: default;
+}
+
+/* The buttons of a form: Continue, Cancel, Change size */
+.primary,
+.secondary {
+  padding: 8px 12px;
+}
+
+.login-popover .primary {
+  justify-self: end;
 }
 
 [hidden] {
@@ -281,38 +309,6 @@ body {
   gap: 6px;
 }
 
-
-/* All buttons in the panel: a dark outline, handwritten text, the icon before the text. */
-.tool-panel button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.tool-panel button:hover:enabled {
-  background: #f1f3f5;
-}
-
-/* The button of the active tool or the active stroke shape is dark. */
-.tool-panel button[aria-pressed="true"] {
-  background: #1e1e1e;
-  color: white;
-}
-
-.tool-panel button:disabled {
-  opacity: .4;
-  cursor: default;
-}
 
 /* The four tool buttons are in two columns. */
 .canvas-toolbar-tools {
@@ -473,30 +469,16 @@ body {
   min-width: 0;
 }
 
-#eyedropper-button .canvas-tool-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* One button, so one column in place of the two toolbar columns */
+#eyedropper-button .canvas-toolbar-tools {
+  grid-template-columns: 1fr;
+}
+
+#eyedropper-button .button {
   gap: 4px;
   width: 100%;
   height: 30px;
   padding: 0 6px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-#eyedropper-button .canvas-tool-button:hover {
-  background: #f1f3f5;
-}
-
-#eyedropper-button .canvas-tool-button[aria-pressed="true"] {
-  background: #1e1e1e;
-  color: white;
 }
 
 /* The hex text box below the color picker */
@@ -613,22 +595,8 @@ body {
 /* Save and Save PNG: an icon, then the text */
 .title-button {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.title-button:hover {
-  background: #f1f3f5;
 }
 
 /* The confirm message opens below the size menu, over the page */
@@ -661,22 +629,6 @@ body {
   display: flex;
   justify-content: end;
   gap: 8px;
-}
-
-/* The light button, for Cancel */
-.secondary {
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.secondary:hover {
-  background: #f1f3f5;
 }
 
 /* The colors row: used colors, a separator, then the swatches.

@@ -66,7 +66,7 @@ export function createToolbar(container, options = {}) {
   function createToolButton(name) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'canvas-tool-button';
+    button.className = 'button canvas-tool-button';
     button.title = `${TOOL_LABELS[name]} (${TOOL_KEYS[name]})`;
     button.dataset.tool = name;
 

@@ -31,7 +31,7 @@ export function createHistoryButtons(container) {
   function createButton(text, title, action) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'canvas-history-button';
+    button.className = 'button canvas-history-button';
     button.textContent = text;
     button.title = title;
 
