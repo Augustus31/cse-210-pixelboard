@@ -20,13 +20,13 @@
               <span id="account-name" class="account-name"></span>
               <button id="logout-button" class="nav-link" type="button">Log out</button>
             </div>
-            <form id="login-popover" class="login-popover" aria-labelledby="login-title" hidden>
+            <form id="login-popover" class="popover login-popover" aria-labelledby="login-title" hidden>
               <p id="login-title" class="login-title">Log in with Bluesky</p>
               <label for="login-handle">Handle</label>
               <input id="login-handle" type="text" placeholder="you.bsky.social"
                 autocapitalize="none" autocomplete="username" spellcheck="false" />
               <p id="login-message" class="login-message" role="status"></p>
-              <button id="login-continue" class="primary" type="submit">Continue</button>
+              <button id="login-continue" class="button primary" type="submit">Continue</button>
             </form>
           </div>
         </nav>
@@ -37,30 +37,30 @@
             <input id="title-input" class="title-input" type="text" value="Untitled"
               aria-label="Drawing name" spellcheck="false" maxlength="60" />
             <div class="size-picker">
-              <select id="size-select" class="size-select" aria-label="Grid size">
+              <select id="size-select" class="field size-select" aria-label="Grid size">
                 <option value="32">32 × 32</option>
                 <option value="64">64 × 64</option>
                 <option value="128">128 × 128</option>
                 <option value="256">256 × 256</option>
               </select>
-              <div id="size-confirm" class="size-confirm" role="alertdialog"
+              <div id="size-confirm" class="popover size-confirm" role="alertdialog"
                 aria-labelledby="size-confirm-text" hidden>
                 <p id="size-confirm-text" class="size-confirm-text">A new size erases the drawing.</p>
                 <div class="size-confirm-buttons">
-                  <button id="size-cancel" class="secondary" type="button">Cancel</button>
-                  <button id="size-accept" class="primary" type="button">Change size</button>
+                  <button id="size-cancel" class="button secondary" type="button">Cancel</button>
+                  <button id="size-accept" class="button primary" type="button">Change size</button>
                 </div>
               </div>
             </div>
             <!-- Save has no function yet. Its code is save() in src/canvas/save.js. -->
-            <button id="save-button" class="title-button" type="button" aria-label="Save">
+            <button id="save-button" class="button title-button" type="button" aria-label="Save">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
               </svg>
               <span class="title-button-text">Save</span>
             </button>
-            <button id="save-png-button" class="title-button" type="button" aria-label="Save PNG">
+            <button id="save-png-button" class="button title-button" type="button" aria-label="Save PNG">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M10 3v10M6 9l4 4 4-4M3 17h14"/>
@@ -77,7 +77,11 @@
           <div id="status" class="status-row" role="status"></div>
         </section>
         <aside class="colors" aria-label="Colors and tools">
-          <div id="color-wheel"></div>
+          <div id="color-picker"></div>
+          <div class="hex-row">
+            <div id="hex-input"></div>
+            <div id="eyedropper-button"></div>
+          </div>
           <div class="tool-panel">
             <div class="tool-group">
               <div id="toolbar"></div>
@@ -110,7 +114,12 @@
       import { createHistoryButtons } from './src/canvas/UI/historyButtonsUI.js';
       import { createShortcuts } from './src/canvas/UI/shortcutsUI.js';
       import { createZoomControls } from './src/canvas/UI/zoomControlsUI.js';
-      import { createColorWheel, createSwatch, createLastUsedColors } from './src/color/main.js';
+      import {
+        createColorPicker,
+        createHexInput,
+        createSwatch,
+        createLastUsedColors,
+      } from './src/color/main.js';
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
@@ -148,22 +157,25 @@
 
       // --- colors ---
 
-      // The color wheel and its alpha bar change the central color. The pencil and the
-      // fill tool paint with the central color. The wheel is as wide as the colors column.
-      // The column grows with the canvas (--colors-width), so the wheel follows its width.
-      const colorWheelElement = document.getElementById('color-wheel');
-      let colorWheelWidth = colorWheelElement.clientWidth;
-      const colorWheel = createColorWheel(colorWheelElement, { width: colorWheelWidth });
+      // The color picker changes the central color. The pencil and the fill tool paint with
+      // the central color. The picker is as wide as the colors column. The column grows with
+      // the canvas (--colors-width), so the picker follows its width.
+      const colorPickerElement = document.getElementById('color-picker');
+      let colorPickerWidth = colorPickerElement.clientWidth;
+      const colorPicker = createColorPicker(colorPickerElement, { width: colorPickerWidth });
 
       function onColorColumnResize() {
-        const newWidth = colorWheelElement.clientWidth;
-        if (newWidth === colorWheelWidth) {
+        const newWidth = colorPickerElement.clientWidth;
+        if (newWidth === colorPickerWidth) {
           return;
         }
-        colorWheelWidth = newWidth;
-        colorWheel.picker.resize(newWidth);
+        colorPickerWidth = newWidth;
+        colorPicker.resize(newWidth);
       }
-      new ResizeObserver(onColorColumnResize).observe(colorWheelElement);
+      new ResizeObserver(onColorColumnResize).observe(colorPickerElement);
+
+      // The hex text box below the picker shows and changes the central color.
+      createHexInput('#hex-input');
 
       // The swatches below the canvas. The CSS fits their size to the row.
       const SWATCH_SIZE = 26;
@@ -227,6 +239,8 @@
       // --- tools ---
 
       createToolbar('#toolbar');
+      // The eyedropper button is next to the hex box, not in the toolbar.
+      createToolbar('#eyedropper-button', { tools: ['eyedropper'] });
 
       createStrokePanel('#stroke-panel', {
         showSizeInput: false,

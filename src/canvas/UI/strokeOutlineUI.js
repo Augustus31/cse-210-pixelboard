@@ -11,7 +11,7 @@ import {
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 // The other tools use one cell
-const STAMP_TOOLS = ['pencil', 'eraser'];
+const STAMP_TOOLS = ['pencil', 'eraser', 'line'];
 
 /**
  * SVG path data with one line for each cell side that has no cell of the group next to it.

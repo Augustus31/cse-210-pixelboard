@@ -27,7 +27,31 @@ const BAYER_4X4 = [
 ];
 
 const INITIAL_SPLAT_COUNT = 4;
-const MAX_BLOBS = 30;
+
+// The most splats on the screen. The render time goes up with each splat.
+// At the limit, no new automatic splat is added until an old splat fades.
+export const MAX_BLOBS = 10;
+
+// The speeds below (growth, fade, movement) are steps for one frame at 60 fps.
+// Each update multiplies them by the real time since the last update, so a splat
+// lives the same number of seconds at all frame rates.
+const REFERENCE_FRAME_MS = 1000 / 60;
+
+// The most part of the main thread time that the background can use. On a slow computer,
+// a render takes longer, so the background draws fewer frames each second.
+const MAX_CPU_SHARE = 0.25;
+
+// After a long pause (for example, a hidden tab), do not jump more than this.
+const MAX_UPDATE_MS = 100;
+
+// The number of steps in the wobble table of each splat. The table holds the edge
+// wobble for each angle, so a pixel does not calculate Math.sin.
+const WOBBLE_TABLE_SIZE = 1024;
+
+// A droplet adds field (r * r / distance squared) to all pixels. Near the droplets,
+// each droplet is calculated. Farther than this many droplet radii from all droplets,
+// all droplets of a splat are calculated as one point at the splat center.
+const DROPLET_REACH = 12;
 
 /**
  * Converts '#rrggbb' to [r, g, b].
@@ -40,6 +64,43 @@ export function hexToRgb(hex) {
   const g = (value >> 8) & 255;
   const b = value & 255;
   return [r, g, b];
+}
+
+/**
+ * A fast Math.atan2. The error is less than 0.005 radians.
+ * @param {number} y
+ * @param {number} x
+ * @returns {number} From -PI to PI
+ */
+export function fastAtan2(y, x) {
+  const absX = Math.abs(x);
+  const absY = Math.abs(y);
+  if (absX === 0 && absY === 0) {
+    return 0;
+  }
+
+  // The angle from 0 to PI/4, then from PI/4 to PI/2
+  let ratio;
+  if (absX >= absY) {
+    ratio = absY / absX;
+  } else {
+    ratio = absX / absY;
+  }
+  const ratioSquared = ratio * ratio;
+  let angle = ((-0.0464964749 * ratioSquared + 0.15931422) * ratioSquared - 0.327622764)
+    * ratioSquared * ratio + ratio;
+  if (absY > absX) {
+    angle = Math.PI / 2 - angle;
+  }
+
+  // Move the angle to the correct quarter
+  if (x < 0) {
+    angle = Math.PI - angle;
+  }
+  if (y < 0) {
+    angle = -angle;
+  }
+  return angle;
 }
 
 /**
@@ -69,6 +130,8 @@ function randomBetween(min, max) {
  * @param {number} [options.edgeNoise=1]
  * @param {boolean} [options.dither=true]
  * @param {boolean} [options.clickToSplat=true] - Add a splat where the user clicks
+ * @param {number} [options.maxFps=30] - The most frames each second. The splats move
+ *   slowly, so 30 fps looks the same as 60 fps, for half of the work.
  * @returns {Object} Functions to change the settings and to stop the animation
  */
 export function startSplatter(canvas, options = {}) {
@@ -102,6 +165,10 @@ export function startSplatter(canvas, options = {}) {
   if (options.clickToSplat !== undefined) {
     clickToSplat = options.clickToSplat;
   }
+  let maxFps = 30;
+  if (options.maxFps !== undefined) {
+    maxFps = options.maxFps;
+  }
 
   let paletteRgb = [];
   let backgroundRgb = [0, 0, 0];
@@ -114,6 +181,10 @@ export function startSplatter(canvas, options = {}) {
   let lastSplatTime = 0;
   let nextSplatDelay = 0;
   let animationId = null;
+  // The time of the last update and render. null before the first frame.
+  let lastFrameTime = null;
+  // The mean time of one render, in ms. Each new render changes it a little.
+  let meanRenderMs = 0;
 
   function loadPalette(name) {
     paletteName = name;
@@ -233,30 +304,42 @@ export function startSplatter(canvas, options = {}) {
     }
   }
 
-  function updateBlobs(time) {
-    // Automatic splats.
+  /**
+   * @param {number} time - The time now, in ms
+   * @param {number} elapsedMs - The time since the last update, in ms
+   */
+  function updateBlobs(time, elapsedMs) {
+    // Automatic splats. At the limit, skip this splat and wait for the next one.
     if (time - lastSplatTime > nextSplatDelay) {
-      addRandomSplat();
+      if (blobs.length < MAX_BLOBS) {
+        addRandomSplat();
+      }
       lastSplatTime = time;
       chooseNextSplatDelay();
     }
+
+    let usedMs = elapsedMs;
+    if (usedMs > MAX_UPDATE_MS) {
+      usedMs = MAX_UPDATE_MS;
+    }
+    const steps = usedMs / REFERENCE_FRAME_MS;
 
     const survivors = [];
 
     for (let i = 0; i < blobs.length; i++) {
       const blob = blobs[i];
 
-      blob.x = blob.x + blob.vx;
-      blob.y = blob.y + blob.vy;
+      blob.x = blob.x + blob.vx * steps;
+      blob.y = blob.y + blob.vy * steps;
 
       if (blob.growth < 1) {
-        blob.growth = blob.growth + 0.06;
+        blob.growth = blob.growth + 0.06 * steps;
         if (blob.growth > 1) {
           blob.growth = 1;
         }
       } else {
         // Fade only after the splat has fully landed.
-        blob.life = blob.life - blob.fadeRate * fadeSpeed;
+        blob.life = blob.life - blob.fadeRate * fadeSpeed * steps;
       }
 
       if (blob.life > 0) {
@@ -266,7 +349,7 @@ export function startSplatter(canvas, options = {}) {
 
     blobs = survivors;
 
-    // Safety limit: remove the oldest splats if there are too many.
+    // Clicks can add splats past the limit. Remove the oldest splats.
     while (blobs.length > MAX_BLOBS) {
       blobs.shift();
     }
@@ -328,31 +411,85 @@ export function startSplatter(canvas, options = {}) {
     return paintColor;
   }
 
+  // Values that are the same for every pixel of a blob. They are calculated one time
+  // for each frame, not one time for each pixel.
+  function prepareBlob(blob, t) {
+    const growth = easeOutBack(blob.growth);
+
+    // The core shrinks as life goes down. The square root keeps the splat
+    // near full size for most of its life, then it shrinks faster at the end.
+    const coreScale = growth * Math.sqrt(blob.life);
+
+    // Droplets fade faster than the core, so the small spots go away first.
+    const dropletScale = growth * blob.life;
+
+    // The core radius for each angle, with the edge noise
+    const coreRadiusSquared = new Float32Array(WOBBLE_TABLE_SIZE);
+    const moving = t * blob.wobbleSpeed;
+    for (let k = 0; k < WOBBLE_TABLE_SIZE; k++) {
+      const angle = (k / WOBBLE_TABLE_SIZE) * Math.PI * 2 - Math.PI;
+      const angleA = angle * blob.wobbleFrequencyA + blob.wobblePhaseA + moving;
+      const angleB = angle * blob.wobbleFrequencyB + blob.wobblePhaseB - moving * 1.7;
+      const waveA = blob.wobbleAmountA * Math.sin(angleA);
+      const waveB = blob.wobbleAmountB * Math.sin(angleB);
+      const wobble = 1 + (waveA + waveB) * edgeNoise;
+      const coreRadius = blob.radius * wobble * coreScale;
+      coreRadiusSquared[k] = coreRadius * coreRadius;
+    }
+
+    // The droplet positions and sizes, and one box around all of them and their reach
+    const dropletCount = blob.droplets.length;
+    const dropletX = new Float32Array(dropletCount);
+    const dropletY = new Float32Array(dropletCount);
+    const dropletRadiusSquared = new Float32Array(dropletCount);
+    let dropletRadiusSquaredSum = 0;
+    let boxLeft = Infinity;
+    let boxRight = -Infinity;
+    let boxTop = Infinity;
+    let boxBottom = -Infinity;
+    for (let d = 0; d < dropletCount; d++) {
+      const droplet = blob.droplets[d];
+      const x = blob.x + droplet.offsetX * growth;
+      const y = blob.y + droplet.offsetY * growth;
+      const radius = droplet.radius * dropletScale;
+      const reach = radius * DROPLET_REACH;
+      dropletX[d] = x;
+      dropletY[d] = y;
+      dropletRadiusSquared[d] = radius * radius;
+      dropletRadiusSquaredSum = dropletRadiusSquaredSum + radius * radius;
+      boxLeft = Math.min(boxLeft, x - reach);
+      boxRight = Math.max(boxRight, x + reach);
+      boxTop = Math.min(boxTop, y - reach);
+      boxBottom = Math.max(boxBottom, y + reach);
+    }
+
+    return {
+      x: blob.x,
+      y: blob.y,
+      colorIndex: blob.colorIndex,
+      coreRadiusSquared: coreRadiusSquared,
+      dropletCount: dropletCount,
+      dropletX: dropletX,
+      dropletY: dropletY,
+      dropletRadiusSquared: dropletRadiusSquared,
+      dropletRadiusSquaredSum: dropletRadiusSquaredSum,
+      boxLeft: boxLeft,
+      boxRight: boxRight,
+      boxTop: boxTop,
+      boxBottom: boxBottom,
+    };
+  }
+
   function render(time) {
     const data = imageData.data;
     const colorCount = paletteRgb.length;
     const weights = new Float32Array(colorCount);
     const t = time * 0.001;
+    const tableScale = WOBBLE_TABLE_SIZE / (Math.PI * 2);
 
-    // Values that are the same for every pixel of a blob. We calculate them
-    // one time per frame, not one time per pixel.
-    const frameValues = [];
+    const prepared = [];
     for (let i = 0; i < blobs.length; i++) {
-      const blob = blobs[i];
-      const growth = easeOutBack(blob.growth);
-
-      // The core shrinks as life goes down. The square root keeps the splat
-      // near full size for most of its life, then it shrinks faster at the end.
-      const coreScale = growth * Math.sqrt(blob.life);
-
-      // Droplets fade faster than the core, so the small spots go away first.
-      const dropletScale = growth * blob.life;
-
-      frameValues.push({
-        growth: growth,
-        coreScale: coreScale,
-        dropletScale: dropletScale,
-      });
+      prepared.push(prepareBlob(blobs[i], t));
     }
 
     for (let py = 0; py < gridHeight; py++) {
@@ -364,34 +501,32 @@ export function startSplatter(canvas, options = {}) {
 
         let totalField = 0;
 
-        for (let i = 0; i < blobs.length; i++) {
-          const blob = blobs[i];
-          const values = frameValues[i];
+        for (let i = 0; i < prepared.length; i++) {
+          const blob = prepared[i];
 
           // Core blob, with a radius that changes with the angle (edge noise).
           const dx = px - blob.x;
           const dy = py - blob.y;
           const distanceSquared = dx * dx + dy * dy + 0.0001;
-          const angle = Math.atan2(dy, dx);
-          const moving = t * blob.wobbleSpeed;
-          const angleA = angle * blob.wobbleFrequencyA + blob.wobblePhaseA + moving;
-          const angleB = angle * blob.wobbleFrequencyB + blob.wobblePhaseB - moving * 1.7;
-          const waveA = blob.wobbleAmountA * Math.sin(angleA);
-          const waveB = blob.wobbleAmountB * Math.sin(angleB);
-          const wobble = 1 + (waveA + waveB) * edgeNoise;
-          const coreRadius = blob.radius * wobble * values.coreScale;
-          let field = (coreRadius * coreRadius) / distanceSquared;
+          let tableIndex = Math.floor((fastAtan2(dy, dx) + Math.PI) * tableScale);
+          if (tableIndex >= WOBBLE_TABLE_SIZE) {
+            tableIndex = WOBBLE_TABLE_SIZE - 1;
+          }
+          let field = blob.coreRadiusSquared[tableIndex] / distanceSquared;
 
           // Droplets add field in the same color as their core.
-          for (let d = 0; d < blob.droplets.length; d++) {
-            const droplet = blob.droplets[d];
-            const dropletX = blob.x + droplet.offsetX * values.growth;
-            const dropletY = blob.y + droplet.offsetY * values.growth;
-            const ddx = px - dropletX;
-            const ddy = py - dropletY;
-            const dropletDistanceSquared = ddx * ddx + ddy * ddy + 0.0001;
-            const dropletRadius = droplet.radius * values.dropletScale;
-            field = field + (dropletRadius * dropletRadius) / dropletDistanceSquared;
+          // Outside the box, the droplets are far, so they are one point at the center.
+          const isInBox = px >= blob.boxLeft && px <= blob.boxRight
+            && py >= blob.boxTop && py <= blob.boxBottom;
+          if (isInBox) {
+            for (let d = 0; d < blob.dropletCount; d++) {
+              const ddx = px - blob.dropletX[d];
+              const ddy = py - blob.dropletY[d];
+              const dropletDistanceSquared = ddx * ddx + ddy * ddy + 0.0001;
+              field = field + blob.dropletRadiusSquared[d] / dropletDistanceSquared;
+            }
+          } else {
+            field = field + blob.dropletRadiusSquaredSum / distanceSquared;
           }
 
           weights[blob.colorIndex] = weights[blob.colorIndex] + field;
@@ -412,9 +547,36 @@ export function startSplatter(canvas, options = {}) {
   }
 
   function frame(time) {
-    updateBlobs(time);
-    render(time);
     animationId = requestAnimationFrame(frame);
+
+    // The time between renders: the time for maxFps, or more when renders are slow.
+    let minIntervalMs = 1000 / maxFps;
+    const cpuIntervalMs = meanRenderMs / MAX_CPU_SHARE;
+    if (cpuIntervalMs > minIntervalMs) {
+      minIntervalMs = cpuIntervalMs;
+    }
+
+    // Skip this frame when it comes too soon after the last one.
+    // The 1ms margin keeps 30 fps on a 60 Hz screen, where frames come every 16.7ms.
+    let elapsedMs = 0;
+    if (lastFrameTime !== null) {
+      elapsedMs = time - lastFrameTime;
+      if (elapsedMs < minIntervalMs - 1) {
+        return;
+      }
+    }
+    lastFrameTime = time;
+
+    updateBlobs(time, elapsedMs);
+
+    const renderStart = performance.now();
+    render(time);
+    const renderMs = performance.now() - renderStart;
+    if (meanRenderMs === 0) {
+      meanRenderMs = renderMs;
+    } else {
+      meanRenderMs = meanRenderMs * 0.9 + renderMs * 0.1;
+    }
   }
 
   function handleClick(event) {
@@ -472,6 +634,10 @@ export function startSplatter(canvas, options = {}) {
     blobs = [];
   }
 
+  function getSplatCount() {
+    return blobs.length;
+  }
+
   function stop() {
     if (animationId !== null) {
       cancelAnimationFrame(animationId);
@@ -499,6 +665,7 @@ export function startSplatter(canvas, options = {}) {
     setDither: setDither,
     addSplatAt: addSplatAt,
     clear: clear,
+    getSplatCount: getSplatCount,
     stop: stop,
   };
 }

@@ -1,5 +1,5 @@
 /**
- * The stroke controls of the pencil and the eraser.
+ * The stroke controls of the pencil, the eraser and the line.
  * @module canvas/UI/strokePanelUI
  */
 import {
@@ -118,7 +118,7 @@ export function createStrokePanel(container, {
   function createShapeButton(shape) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'canvas-stroke-shape';
+    button.className = 'button canvas-stroke-shape';
     button.textContent = SHAPE_LABELS[shape];
     button.dataset.shape = shape;
 

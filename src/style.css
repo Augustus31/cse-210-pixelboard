@@ -1,11 +1,17 @@
 /* Paper background, white frame, dark outline. */
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1e1e1e;
-  background: #f4f4f2;
+  color: var(--line);
+  background: var(--paper);
   font-synthesis: none;
   --line: #1e1e1e;
   --muted: #6b7280;
+  /* The page behind the frame, and behind the canvas */
+  --paper: #f4f4f2;
+  /* The background of a light control on hover or focus */
+  --hover: #f1f3f5;
+  /* The background of a dark button on hover */
+  --dark-hover: #343a40;
   --accent: #1971c2;
   --hand: "Comic Neue", "Segoe Print", "Bradley Hand", "Chalkboard SE", Georgia, serif;
   /* The space between the edge of the window and the frame */
@@ -36,10 +42,10 @@
   /* The height of the colors column: from the top of the canvas to the bottom of the
      swatches row. 46px is the row gap (14px) and the swatches row (32px). */
   --colors-height: calc(var(--canvas-size) + 46px);
-  /* The width of the colors column. The color wheel is as wide as the column, so the
-     column height is its width + 340px. 340px is the height of the column below
-     the color wheel: the alpha bar and the tools. */
-  --colors-width: max(200px, var(--colors-height) - 340px);
+  /* The width of the colors column. The color picker is as tall as the column is wide
+     (wheel: width - 40px, alpha bar: 40px), so the column height is its width + 344px.
+     344px is the height below the picker: the hex box (30px + 14px gap) and the tools. */
+  --colors-width: max(200px, var(--colors-height) - 344px);
 }
 
 * {
@@ -157,19 +163,25 @@ body {
   color: var(--muted);
 }
 
-/* The login form opens below the Log in link, over the page. It does not move the layout. */
-.login-popover {
+/* A popover: a box that opens below its button, over the page. It does not move the layout.
+   Its right side is in line with the right side of the button.
+   The parent of the popover must have position: relative. */
+.popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 10;
-  width: 280px;
   display: grid;
-  gap: 8px;
   padding: 14px;
   background: white;
   border: 2px solid var(--line);
   box-shadow: 0 4px 12px #0002;
+}
+
+/* The login form opens below the Log in link. */
+.login-popover {
+  width: 280px;
+  gap: 8px;
 }
 
 .login-title {
@@ -203,26 +215,74 @@ body {
   display: none;
 }
 
-/* The dark button, for the main action of a form */
-.primary {
-  justify-self: end;
-  padding: 8px 12px;
+/* The standard button: a dark outline, handwritten text, the icon before the text.
+   Add the class "button" to a button. Other classes only change its size or place. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
   border: 2px solid var(--line);
   border-radius: 0;
-  background: #1e1e1e;
-  color: white;
+  background: white;
+  color: inherit;
   font-family: var(--hand);
   font-size: 15px;
   cursor: pointer;
 }
 
-.primary:hover:enabled {
-  background: #343a40;
+.button:hover:enabled {
+  background: var(--hover);
 }
 
-.primary:disabled {
+/* A dark button: the main action of a form ("primary"), or a pressed button,
+   for example the active tool. On hover it stays dark, a little lighter. */
+.button.primary,
+.button[aria-pressed="true"] {
+  background: var(--line);
+  color: white;
+}
+
+.button.primary:hover:enabled,
+.button[aria-pressed="true"]:hover:enabled {
+  background: var(--dark-hover);
+}
+
+.button:disabled {
   opacity: .4;
   cursor: default;
+}
+
+/* The standard text box or menu: a dark outline and handwritten text, 30px high.
+   Add the class "field". background-color, not background, so a menu keeps its arrow image. */
+.field {
+  height: 30px;
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background-color: white;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+
+.field:hover,
+.field:focus-visible,
+.title-input:focus-visible {
+  outline: none;
+  background-color: var(--hover);
+}
+
+/* The buttons of a form: Continue, Cancel, Change size */
+.primary,
+.secondary {
+  padding: 8px 12px;
+}
+
+.login-popover .primary {
+  justify-self: end;
 }
 
 [hidden] {
@@ -281,38 +341,6 @@ body {
   gap: 6px;
 }
 
-
-/* All buttons in the panel: a dark outline, handwritten text, the icon before the text. */
-.tool-panel button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 5px 8px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.tool-panel button:hover:enabled {
-  background: #f1f3f5;
-}
-
-/* The button of the active tool or the active stroke shape is dark. */
-.tool-panel button[aria-pressed="true"] {
-  background: #1e1e1e;
-  color: white;
-}
-
-.tool-panel button:disabled {
-  opacity: .4;
-  cursor: default;
-}
 
 /* The four tool buttons are in two columns. */
 .canvas-toolbar-tools {
@@ -454,6 +482,42 @@ body {
   color: var(--muted);
 }
 
+/* The hex box, then the eyedropper button. The row is as tall as the hex box. */
+.hex-row {
+  display: flex;
+  gap: 6px;
+}
+
+/* Only as wide as "#rrggbbaa" (9 characters) and the padding. 1ch is the width of "0". */
+#hex-input {
+  flex: none;
+  width: calc(9ch + 20px);
+  font-size: 15px;
+}
+
+/* The eyedropper button fills the rest of the row: the icon, then the word "Eyedropper". */
+#eyedropper-button {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One button, so one column in place of the two toolbar columns */
+#eyedropper-button .canvas-toolbar-tools {
+  grid-template-columns: 1fr;
+}
+
+#eyedropper-button .button {
+  gap: 4px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+}
+
+/* The hex text box below the color picker */
+.hex-input {
+  width: 100%;
+}
+
 /* The word "Zoom", then the zoom controls */
 .zoom-row {
   display: flex;
@@ -517,74 +581,35 @@ body {
   line-height: 38px;
 }
 
-.title-input:focus-visible {
-  outline: none;
-  background: #f1f3f5;
-}
-
 /* The grid size menu, with its own arrow in place of the browser arrow */
 .size-select {
   flex: none;
-  height: 30px;
   padding: 0 26px 0 8px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background-color: white;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231e1e1e' stroke-width='1.6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
   background-size: 10px 6px;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
 }
 
-.size-select:hover {
-  background-color: #f1f3f5;
-}
-
 /* Save and Save PNG: an icon, then the text */
 .title-button {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
 }
 
-.title-button:hover {
-  background: #f1f3f5;
-}
-
-/* The confirm message opens below the size menu, over the page */
+/* The confirm message opens below the size menu. */
 .size-picker {
   position: relative;
   flex: none;
 }
 
 .size-confirm {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 10;
   width: 240px;
-  display: grid;
   gap: 10px;
-  padding: 14px;
-  background: white;
-  border: 2px solid var(--line);
-  box-shadow: 0 4px 12px #0002;
 }
 
 .size-confirm-text {
@@ -597,22 +622,6 @@ body {
   display: flex;
   justify-content: end;
   gap: 8px;
-}
-
-/* The light button, for Cancel */
-.secondary {
-  padding: 8px 12px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.secondary:hover {
-  background: #f1f3f5;
 }
 
 /* The colors row: used colors, a separator, then the swatches.
@@ -727,7 +736,7 @@ body {
    It hides the canvas parts that are outside it. */
 .canvas-stage {
   border: 2px solid var(--line);
-  background: #f4f4f2;
+  background: var(--paper);
   overflow: hidden;
   touch-action: none;
 }

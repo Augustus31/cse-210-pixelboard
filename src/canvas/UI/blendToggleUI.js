@@ -30,7 +30,7 @@ export function createBlendToggle(container) {
 
   const element = document.createElement('button');
   element.type = 'button';
-  element.className = 'canvas-blend-toggle';
+  element.className = 'button canvas-blend-toggle';
 
   // A switch, not a pressed button: the page style of a pressed button is a dark
   // background, and the black check mark does not show on it

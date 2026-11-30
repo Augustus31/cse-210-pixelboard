@@ -53,7 +53,7 @@ export function setColor(hex) {
   return true;
 }
 
-export { createColorWheel } from './UI/colorWheelUI.js';
+export { createColorPicker } from './UI/colorPickerUI.js';
 export { createHexInput } from './UI/hexInputUI.js';
 export { createSwatch } from './UI/swatchUI.js';
 export { createLastUsedColors } from './UI/lastUsedColorsUI.js';

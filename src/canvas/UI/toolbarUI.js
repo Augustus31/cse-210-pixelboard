@@ -1,13 +1,17 @@
 /**
  * @module canvas/UI/toolbarUI
  */
-import { tool, setTool, subscribe, TOOL_NAMES } from '../tools/main.js';
+import { tool, setTool, subscribe } from '../tools/main.js';
+
+// The tools in the toolbar, in order. The eyedropper is not here: it is next to the hex box.
+export const TOOLBAR_TOOLS = ['pencil', 'eraser', 'line', 'fill'];
 
 const TOOL_LABELS = {
   pencil: 'Pencil',
   eraser: 'Eraser',
   eyedropper: 'Eyedropper',
   fill: 'Fill',
+  line: 'Line',
 };
 
 // Shown in the tooltip. Keep the same as shortcutsUI.js.
@@ -16,6 +20,7 @@ const TOOL_KEYS = {
   eraser: 'E',
   eyedropper: 'I',
   fill: 'F',
+  line: 'L',
 };
 
 const ICON_START = '<svg class="control-icon" viewBox="0 0 20 20" width="16" height="16" '
@@ -30,15 +35,22 @@ const TOOL_ICON_PATHS = {
   eyedropper: '<path d="m12 4 5 5M11 6l-7 7-1 5 5-1 7-7M14 3l3 3"/>',
   fill: '<path d="m9 3 7 7-6 6a2 2 0 0 1-3 0l-4-4a2 2 0 0 1 0-3Z"/>'
     + '<path d="M3 10h12M17 13c1 1.5 1.5 2.5 1.5 3.2a1.5 1.5 0 0 1-3 0c0-.7.5-1.7 1.5-3.2Z"/>',
+  line: '<path d="M5 15 15 5"/><circle cx="4" cy="16" r="1.5"/><circle cx="16" cy="4" r="1.5"/>',
 };
 
 /**
  * The pressed button also changes when other code changes the tool,
  * for example a keyboard shortcut.
  * @param {HTMLElement|string} container - An element or a CSS selector
+ * @param {{tools?: string[]}} [options] - tools: the tools to show, in order
  * @returns {{element: HTMLElement, destroy: () => void}}
  */
-export function createToolbar(container) {
+export function createToolbar(container, options = {}) {
+  let toolNames = TOOLBAR_TOOLS;
+  if (options.tools) {
+    toolNames = options.tools;
+  }
+
   let containerElement = container;
   if (typeof container === 'string') {
     containerElement = document.querySelector(container);
@@ -54,7 +66,7 @@ export function createToolbar(container) {
   function createToolButton(name) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'canvas-tool-button';
+    button.className = 'button canvas-tool-button';
     button.title = `${TOOL_LABELS[name]} (${TOOL_KEYS[name]})`;
     button.dataset.tool = name;
 
@@ -76,14 +88,14 @@ export function createToolbar(container) {
     return button;
   }
 
-  for (const name of TOOL_NAMES) {
+  for (const name of toolNames) {
     const button = createToolButton(name);
     buttons[name] = button;
     element.append(button);
   }
 
   function show(activeTool) {
-    for (const name of TOOL_NAMES) {
+    for (const name of toolNames) {
       const isActive = name === activeTool;
       buttons[name].setAttribute('aria-pressed', String(isActive));
       buttons[name].classList.toggle('active', isActive);

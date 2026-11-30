@@ -26,7 +26,7 @@ export function createZoomControls(container) {
   function createButton(title, action) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'canvas-zoom-button';
+    button.className = 'button canvas-zoom-button';
     button.title = title;
     button.setAttribute('aria-label', title);
 

@@ -1,6 +1,6 @@
 /**
  * Holds the tool state: the active tool, and the stroke size and shape that the
- * pencil and the eraser share.
+ * pencil, the eraser and the line share.
  * @module canvas/tools/main
  */
 import { STROKE_SHAPES } from '../stroke.js';
@@ -8,11 +8,12 @@ import * as pencil from './pencil.js';
 import * as eraser from './eraser.js';
 import * as eyedropper from './eyedropper.js';
 import * as fill from './fill.js';
+import * as line from './line.js';
 
 // Each tool has the same three functions: onDown(cell), onMove(fromCell, toCell), onUp()
-const TOOLS = { pencil, eraser, eyedropper, fill };
+const TOOLS = { pencil, eraser, eyedropper, fill, line };
 
-export const TOOL_NAMES = ['pencil', 'eraser', 'eyedropper', 'fill'];
+export const TOOL_NAMES = ['pencil', 'eraser', 'eyedropper', 'fill', 'line'];
 
 export let tool = 'pencil';
 
