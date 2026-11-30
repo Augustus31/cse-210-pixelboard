@@ -101,6 +101,7 @@
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
       import { beginStep, endStep } from './src/canvas/history.js';
       import { save, savePng } from './src/canvas/save.js';
+      import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
       import { createPointerInput } from './src/canvas/UI/pointerInputUI.js';
       import { createCanvasStage } from './src/canvas/UI/canvasStageUI.js';
       import { createToolbar } from './src/canvas/UI/toolbarUI.js';
@@ -125,7 +126,25 @@
         }, 5000);
       });
 
-      createAccountMenu({ initAuth, signIn, signOut, showStatus });
+      // Login leaves the page, so the drawing is kept in this tab and comes back after.
+      // It is restored here, before the canvas is made, so the canvas gets its size.
+      const keptDrawing = restoreDrawing();
+      if (keptDrawing) {
+        document.getElementById('title-input').value = keptDrawing.title;
+      }
+
+      async function signInKeepingDrawing(handle) {
+        keepDrawing({ title: document.getElementById('title-input').value });
+        try {
+          await signIn(handle);
+        } catch (error) {
+          // The page did not leave, so the kept drawing is not needed
+          forgetKeptDrawing();
+          throw error;
+        }
+      }
+
+      createAccountMenu({ initAuth, signIn: signInKeepingDrawing, signOut, showStatus });
 
       // --- colors ---
 
