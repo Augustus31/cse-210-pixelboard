@@ -1,11 +1,17 @@
 /* Paper background, white frame, dark outline. */
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1e1e1e;
-  background: #f4f4f2;
+  color: var(--line);
+  background: var(--paper);
   font-synthesis: none;
   --line: #1e1e1e;
   --muted: #6b7280;
+  /* The page behind the frame, and behind the canvas */
+  --paper: #f4f4f2;
+  /* The background of a light control on hover or focus */
+  --hover: #f1f3f5;
+  /* The background of a dark button on hover */
+  --dark-hover: #343a40;
   --accent: #1971c2;
   --hand: "Comic Neue", "Segoe Print", "Bradley Hand", "Chalkboard SE", Georgia, serif;
   /* The space between the edge of the window and the frame */
@@ -157,19 +163,25 @@ body {
   color: var(--muted);
 }
 
-/* The login form opens below the Log in link, over the page. It does not move the layout. */
-.login-popover {
+/* A popover: a box that opens below its button, over the page. It does not move the layout.
+   Its right side is in line with the right side of the button.
+   The parent of the popover must have position: relative. */
+.popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 10;
-  width: 280px;
   display: grid;
-  gap: 8px;
   padding: 14px;
   background: white;
   border: 2px solid var(--line);
   box-shadow: 0 4px 12px #0002;
+}
+
+/* The login form opens below the Log in link. */
+.login-popover {
+  width: 280px;
+  gap: 8px;
 }
 
 .login-title {
@@ -222,25 +234,45 @@ body {
 }
 
 .button:hover:enabled {
-  background: #f1f3f5;
+  background: var(--hover);
 }
 
 /* A dark button: the main action of a form ("primary"), or a pressed button,
    for example the active tool. On hover it stays dark, a little lighter. */
 .button.primary,
 .button[aria-pressed="true"] {
-  background: #1e1e1e;
+  background: var(--line);
   color: white;
 }
 
 .button.primary:hover:enabled,
 .button[aria-pressed="true"]:hover:enabled {
-  background: #343a40;
+  background: var(--dark-hover);
 }
 
 .button:disabled {
   opacity: .4;
   cursor: default;
+}
+
+/* The standard text box or menu: a dark outline and handwritten text, 30px high.
+   Add the class "field". background-color, not background, so a menu keeps its arrow image. */
+.field {
+  height: 30px;
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background-color: white;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+
+.field:hover,
+.field:focus-visible,
+.title-input:focus-visible {
+  outline: none;
+  background-color: var(--hover);
 }
 
 /* The buttons of a form: Continue, Cancel, Change size */
@@ -483,21 +515,7 @@ body {
 
 /* The hex text box below the color picker */
 .hex-input {
-  box-sizing: border-box;
   width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background: white;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
-}
-
-.hex-input:focus-visible {
-  outline: none;
-  background: #f1f3f5;
 }
 
 /* The word "Zoom", then the zoom controls */
@@ -563,33 +581,17 @@ body {
   line-height: 38px;
 }
 
-.title-input:focus-visible {
-  outline: none;
-  background: #f1f3f5;
-}
-
 /* The grid size menu, with its own arrow in place of the browser arrow */
 .size-select {
   flex: none;
-  height: 30px;
   padding: 0 26px 0 8px;
-  border: 2px solid var(--line);
-  border-radius: 0;
-  background-color: white;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231e1e1e' stroke-width='1.6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
   background-size: 10px 6px;
-  color: inherit;
-  font-family: var(--hand);
-  font-size: 15px;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
-}
-
-.size-select:hover {
-  background-color: #f1f3f5;
 }
 
 /* Save and Save PNG: an icon, then the text */
@@ -599,24 +601,15 @@ body {
   padding: 0 10px;
 }
 
-/* The confirm message opens below the size menu, over the page */
+/* The confirm message opens below the size menu. */
 .size-picker {
   position: relative;
   flex: none;
 }
 
 .size-confirm {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 10;
   width: 240px;
-  display: grid;
   gap: 10px;
-  padding: 14px;
-  background: white;
-  border: 2px solid var(--line);
-  box-shadow: 0 4px 12px #0002;
 }
 
 .size-confirm-text {
@@ -743,7 +736,7 @@ body {
    It hides the canvas parts that are outside it. */
 .canvas-stage {
   border: 2px solid var(--line);
-  background: #f4f4f2;
+  background: var(--paper);
   overflow: hidden;
   touch-action: none;
 }

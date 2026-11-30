@@ -18,7 +18,7 @@ export function createHexInput(container) {
 
   const input = document.createElement('input');
   input.type = 'text';
-  input.className = 'hex-input';
+  input.className = 'field hex-input';
   input.maxLength = '#rrggbbaa'.length;
   input.spellcheck = false;
   input.autocomplete = 'off';

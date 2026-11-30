@@ -20,7 +20,7 @@
               <span id="account-name" class="account-name"></span>
               <button id="logout-button" class="nav-link" type="button">Log out</button>
             </div>
-            <form id="login-popover" class="login-popover" aria-labelledby="login-title" hidden>
+            <form id="login-popover" class="popover login-popover" aria-labelledby="login-title" hidden>
               <p id="login-title" class="login-title">Log in with Bluesky</p>
               <label for="login-handle">Handle</label>
               <input id="login-handle" type="text" placeholder="you.bsky.social"
@@ -37,13 +37,13 @@
             <input id="title-input" class="title-input" type="text" value="Untitled"
               aria-label="Drawing name" spellcheck="false" maxlength="60" />
             <div class="size-picker">
-              <select id="size-select" class="size-select" aria-label="Grid size">
+              <select id="size-select" class="field size-select" aria-label="Grid size">
                 <option value="32">32 × 32</option>
                 <option value="64">64 × 64</option>
                 <option value="128">128 × 128</option>
                 <option value="256">256 × 256</option>
               </select>
-              <div id="size-confirm" class="size-confirm" role="alertdialog"
+              <div id="size-confirm" class="popover size-confirm" role="alertdialog"
                 aria-labelledby="size-confirm-text" hidden>
                 <p id="size-confirm-text" class="size-confirm-text">A new size erases the drawing.</p>
                 <div class="size-confirm-buttons">
