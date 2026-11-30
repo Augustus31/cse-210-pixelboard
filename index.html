@@ -78,6 +78,7 @@
         </section>
         <aside class="colors" aria-label="Colors and tools">
           <div id="color-picker"></div>
+          <div id="hex-input"></div>
           <div class="tool-panel">
             <div class="tool-group">
               <div id="toolbar"></div>
@@ -110,7 +111,12 @@
       import { createHistoryButtons } from './src/canvas/UI/historyButtonsUI.js';
       import { createShortcuts } from './src/canvas/UI/shortcutsUI.js';
       import { createZoomControls } from './src/canvas/UI/zoomControlsUI.js';
-      import { createColorPicker, createSwatch, createLastUsedColors } from './src/color/main.js';
+      import {
+        createColorPicker,
+        createHexInput,
+        createSwatch,
+        createLastUsedColors,
+      } from './src/color/main.js';
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
@@ -164,6 +170,9 @@
         colorPicker.resize(newWidth);
       }
       new ResizeObserver(onColorColumnResize).observe(colorPickerElement);
+
+      // The hex text box below the picker shows and changes the central color.
+      createHexInput('#hex-input');
 
       // The swatches below the canvas. The CSS fits their size to the row.
       const SWATCH_SIZE = 26;
