@@ -11,13 +11,14 @@ const TOOL_KEYS = {
   e: 'eraser',
   i: 'eyedropper',
   f: 'fill',
+  l: 'line',
 };
 
 // A key press in one of these elements is text input or a button press, not a shortcut
 const IGNORED_TAG_NAMES = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'];
 
 /**
- *   P, E, I, F: pencil, eraser, eyedropper, fill
+ *   P, E, I, F, L: pencil, eraser, eyedropper, fill, line
  *   Ctrl+Z or Cmd+Z: undo
  *   Ctrl+Shift+Z, Cmd+Shift+Z, or Ctrl+Y: redo
  *   + or =: zoom in. -: zoom out. 0: reset zoom.

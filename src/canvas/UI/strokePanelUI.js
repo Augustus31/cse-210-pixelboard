@@ -1,5 +1,5 @@
 /**
- * The stroke controls of the pencil and the eraser.
+ * The stroke controls of the pencil, the eraser and the line.
  * @module canvas/UI/strokePanelUI
  */
 import {

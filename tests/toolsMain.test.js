@@ -36,7 +36,7 @@ describe('start state', () => {
   });
 
   test('the tools are pencil, eraser, eyedropper, and fill', () => {
-    assert.deepEqual(TOOL_NAMES, ['pencil', 'eraser', 'eyedropper', 'fill']);
+    assert.deepEqual(TOOL_NAMES, ['pencil', 'eraser', 'eyedropper', 'fill', 'line']);
   });
 });
 
