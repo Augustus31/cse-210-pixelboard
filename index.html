@@ -78,7 +78,10 @@
         </section>
         <aside class="colors" aria-label="Colors and tools">
           <div id="color-picker"></div>
-          <div id="hex-input"></div>
+          <div class="hex-row">
+            <div id="hex-input"></div>
+            <div id="eyedropper-button"></div>
+          </div>
           <div class="tool-panel">
             <div class="tool-group">
               <div id="toolbar"></div>
@@ -236,6 +239,8 @@
       // --- tools ---
 
       createToolbar('#toolbar');
+      // The eyedropper button is next to the hex box, not in the toolbar.
+      createToolbar('#eyedropper-button', { tools: ['eyedropper'] });
 
       createStrokePanel('#stroke-panel', {
         showSizeInput: false,

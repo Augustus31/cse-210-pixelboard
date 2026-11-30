@@ -121,12 +121,23 @@ function pressKey(target, key, options = {}) {
 }
 
 describe('createToolbar', () => {
-  test('makes one button for each tool, in the container', () => {
+  test('makes one button for each toolbar tool, in the container', () => {
     reset();
     const { element, destroy } = createToolbar('#controls');
     assert.deepEqual(container.children, [element]);
     const texts = element.children.map((button) => buttonText(button));
-    assert.deepEqual(texts, ['Pencil', 'Eraser', 'Eyedropper', 'Fill']);
+    assert.deepEqual(texts, ['Pencil', 'Eraser', 'Line', 'Fill']);
+    destroy();
+  });
+
+  test('the tools option sets which buttons it makes', () => {
+    reset();
+    const { element, destroy } = createToolbar(container, { tools: ['eyedropper'] });
+    const texts = element.children.map((button) => buttonText(button));
+    assert.deepEqual(texts, ['Eyedropper']);
+    buttonWithText(element, 'Eyedropper').click();
+    assert.equal(tool, 'eyedropper');
+    assert.equal(buttonWithText(element, 'Eyedropper').attributes['aria-pressed'], 'true');
     destroy();
   });
 
