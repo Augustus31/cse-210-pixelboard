@@ -1,8 +1,8 @@
 {
-  "client_id": "https://cse-210-pixelboard.jtaroanzai.workers.dev/client-metadata.json",
+  "client_id": "https://pixelboard.cloud/client-metadata.json",
   "client_name": "Pixelboard",
-  "client_uri": "https://cse-210-pixelboard.jtaroanzai.workers.dev",
-  "redirect_uris": ["https://cse-210-pixelboard.jtaroanzai.workers.dev/"],
+  "client_uri": "https://pixelboard.cloud",
+  "redirect_uris": ["https://pixelboard.cloud/"],
   "scope": "atproto transition:generic",
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
