@@ -7,16 +7,25 @@ import { grid, gridWidth, gridHeight, EMPTY_CELL } from './main.js';
 // The file name when the drawing name has no letters or numbers
 export const DEFAULT_FILE_NAME = 'pixelboard';
 
+let saveHandler = null;
+
 /**
- * Saves the drawing. Called by the Save button. Not done yet.
- * To read the drawing, use `grid`, `gridWidth`, and `gridHeight` from './main.js',
- * or `copyGrid()` for a copy.
- * @param {Object} drawing
- * @param {string} drawing.title - The drawing name
+ * Connects the Save button's existing entry point to the drawing store.
+ * @param {Function|null} handler - Saves or updates the current drawing.
+ * @returns {void}
  */
-export function save({ title }) {
-  // TODO: save the drawing. `void` stops the unused-variable lint error until then.
-  void title;
+export function setSaveHandler(handler) {
+  saveHandler = handler;
+}
+
+/**
+ * Saves the current drawing through the connected PDS storage controller.
+ * @param {{title: string}} drawing - The editor's current drawing name.
+ * @returns {Promise<boolean>} Whether the drawing was saved successfully.
+ */
+export async function save(drawing) {
+  if (!saveHandler) throw new Error('PDS storage is not ready. Please try again.');
+  return saveHandler(drawing);
 }
 
 /**

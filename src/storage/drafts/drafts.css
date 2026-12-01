@@ -1,0 +1,32 @@
+/* Drafts stay open in their own column, so Save draft and Delete never hide behind a menu. */
+.drafts-column { min-width: 0; padding-top: 8px; }
+.drafts-column > summary { margin-bottom: 10px; }
+.drafts-column > button { width: 100%; margin-bottom: 12px; }
+/* One draft per row fits the narrow column; the list scrolls when it is taller than the screen. */
+.draft-list { list-style: none; margin: 0; padding: 2px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: calc(100vh - 220px); overflow-y: auto; }
+.draft-list:empty { display: none; }
+.draft-delete { width: 100%; margin-top: 4px; padding: 4px 8px; color: #a12222; font-size: 13px; }
+.draft-item { display: grid; width: 100%; gap: 3px; padding: 5px; text-align: left; }
+.draft-item[aria-pressed=true] { border-color: var(--accent); outline: 1px solid var(--accent); }
+.draft-thumb { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; cursor: inherit; touch-action: auto; border: 2px solid var(--line); }
+.draft-size { font-size: 11px; }
+.draft-item time { color: var(--muted); font-size: 10px; }
+.draft-dialog { border: 2px solid var(--line); border-radius: 0; padding: 24px; max-width: min(92vw, 400px); color: inherit; }
+.draft-dialog::backdrop { background: #0005; }
+.draft-dialog p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+.dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+/* The original drafts column sits beside the current editor without changing its tools. */
+.with-drafts { grid-template-columns: 130px var(--canvas-size) var(--colors-width); column-gap: 24px; }
+.with-drafts .drafts-column { align-self: start; margin-top: 54px; max-height: var(--colors-height);
+  overflow: auto; }
+.drafts-column .draft-thumb { background: repeating-conic-gradient(#eee 0% 25%, white 0% 50%)
+  0 0 / 16px 16px; }
+.drafts-column button, .draft-dialog button { font: inherit; cursor: pointer; border: 1px solid;
+  background: white; padding: 5px; }
+.drafts-column button:disabled { opacity: .5; cursor: wait; }
+@media (max-width: 720px) {
+  .with-drafts { grid-template-columns: var(--canvas-size) var(--colors-width); }
+  .with-drafts .drafts-column { grid-column: 1 / -1; grid-row: 2; margin-top: 14px; }
+  .draft-list { grid-auto-flow: column; grid-auto-columns: 110px; grid-template-columns: none;
+    overflow-x: auto; max-height: none; }
+}

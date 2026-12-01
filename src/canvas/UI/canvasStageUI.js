@@ -2,7 +2,7 @@
  * Building the three layers of canvas, and handling corresponding events when the canvas changes
  * @module canvas/UI/canvasStageUI
  */
-import { gridWidth, gridHeight, setGridSize } from '../main.js';
+import { gridWidth, gridHeight, setGridSize, subscribe } from '../main.js';
 import { clearHistory } from '../history.js';
 import { scale, resetZoom, subscribe as subscribeZoom } from '../zoom.js';
 import { createCheckerboard } from './checkerboardUI.js';
@@ -81,12 +81,16 @@ export function createCanvasStage(viewport, stage) {
   // The viewport width and the cell size when the layers were made, in CSS pixels
   let builtViewportSize = 0;
   let builtCellSize = 1;
+  let builtGridWidth = gridWidth;
+  let builtGridHeight = gridHeight;
 
   // 2 when a cell size can have half CSS pixels
   let pixelParts = applyCellPixelParts();
 
   // Checkerboard -> canvas -> input detection
   function makeLayers() {
+    builtGridWidth = gridWidth;
+    builtGridHeight = gridHeight;
     builtViewportSize = viewport.clientWidth;
     builtCellSize = cellSizeFor(builtViewportSize, gridWidth, gridHeight, pixelParts);
 
@@ -132,6 +136,11 @@ export function createCanvasStage(viewport, stage) {
     resetZoom();
   }
 
+  // Loading and undo can change dimensions through setGrid, without the size picker.
+  const unsubscribeGrid = subscribe(() => {
+    if (gridWidth !== builtGridWidth || gridHeight !== builtGridHeight) rebuild();
+  });
+
   function onViewportResize() {
     if (viewport.clientWidth === builtViewportSize) {
       return;
@@ -159,14 +168,8 @@ export function createCanvasStage(viewport, stage) {
    * @param {number} size - In cells, for the width and the height
    */
   function applyGridSize(size) {
-    removeLayers();
     setGridSize(size, size);
-
-    // Undo steps from the old size do not fit the new grid
     clearHistory();
-
-    makeLayers();
-    zoom.measure();
     resetZoom();
   }
 
@@ -188,6 +191,7 @@ export function createCanvasStage(viewport, stage) {
 
   function destroy() {
     unsubscribeZoom();
+    unsubscribeGrid();
     viewportObserver.disconnect();
     window.removeEventListener('resize', onWindowResize);
     zoom.destroy();
