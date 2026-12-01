@@ -51,7 +51,7 @@ The **Log in** button is at the top right of the page. It uses the AT Protocol O
 
 - Open the page at `http://127.0.0.1:5173`. The OAuth loopback flow does not accept `localhost`, so `src/Oauth/oauthClient.js` sends `localhost` to `127.0.0.1`.
 - `src/Oauth/oauthClient.js` loads the OAuth client from `https://esm.sh`, so login needs a network connection.
-- A deployed site also needs a `client-metadata.json` file next to `src/Oauth/clientId.js`. This file is not in the repository yet.
+- A deployed site uses `public/client-metadata.json` as its OAuth client metadata. It is served at `/client-metadata.json`. Its `client_id` and `redirect_uris` name the deployed URL, so a new domain needs its own values there.
 
 ## Source
 

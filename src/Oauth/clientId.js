@@ -8,8 +8,9 @@
  */
 export const SCOPE = 'atproto transition:generic';
 
-/* Resolved relative to this file, so it works from any page or folder. */
-const CLIENT_METADATA_FILE = 'client-metadata.json';
+/* Served from the site root. The file is public/client-metadata.json; Vite copies it to dist/.
+ * It must not be resolved from import.meta.url: after a build, this code is in /assets/. */
+const CLIENT_METADATA_PATH = '/client-metadata.json';
 
 /* The host names of a local development page (see doInit in oauthClient.js for 'localhost') */
 const LOCAL_HOST_NAMES = ['127.0.0.1', '[::1]'];
@@ -28,7 +29,7 @@ export function clientId() {
 
   /* not local, refer to client metadata file for URL */
   if (isLocal == false) {
-    const metadataUrl = new URL(CLIENT_METADATA_FILE, import.meta.url);
+    const metadataUrl = new URL(CLIENT_METADATA_PATH, location.origin);
     return metadataUrl.href;
   }
 
