@@ -10,7 +10,8 @@
         "required": [
           "image",
           "width",
-          "height"
+          "height",
+          "title"
         ],
         "properties": {
           "image": {
@@ -28,6 +29,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 512
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "maxGraphemes": 60,
+            "description": "Name of the drawing, as shown in the editor's title box."
           },
           "createdAt": {
             "type": "string",

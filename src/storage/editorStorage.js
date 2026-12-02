@@ -20,14 +20,14 @@ export async function connectEditorStorage({ showStatus }) {
       authFetch: auth.authFetch, currentDid: auth.currentDid, boardIO: rgbaBoard,
     });
     let saved = null;
-    setSaveHandler(async () => {
+    setSaveHandler(async ({ title } = {}) => {
       if (saveButton.disabled) return false;
       saveButton.disabled = true;
       showStatus('Saving to your PDS…');
       try {
         const did = auth.currentDid();
         if (!did) throw new Error('Log in with Bluesky before saving.');
-        const drawing = readEditorDrawing();
+        const drawing = { ...readEditorDrawing(), title };
         const result = saved?.did === did && saved.size === drawing.size
           ? await store.updateDraft(saved.id, drawing) : await store.saveDraft(drawing);
         if (auth.currentDid() !== did) throw new Error('Your account changed. Save again.');

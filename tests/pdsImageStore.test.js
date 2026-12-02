@@ -210,3 +210,60 @@ test("editor RGBA saves, updates and loads without dropping alpha", async () => 
   await f.store.deleteDraft(saved.id);
   assert.equal(await f.store.loadDraft(saved.id), null);
 });
+
+test("the title is saved exactly as typed and returned on load and list", async () => {
+  const f = fixture();
+  const saved = await f.store.saveDraft({ ...drawing(), title: "  My cat / v2 " });
+  assert.equal(f.records.get(saved.id).value.title, "  My cat / v2 ");
+  assert.equal(saved.title, "  My cat / v2 ");
+  assert.equal((await f.store.loadDraft(saved.id)).title, "  My cat / v2 ");
+  const updated = await f.store.updateDraft(saved.id, { ...drawing(), title: "Renamed" });
+  assert.equal(updated.title, "Renamed");
+  assert.equal(f.records.get(saved.id).value.title, "Renamed");
+  assert.deepEqual((await f.store.listDrafts()).map((item) => item.title), ["Renamed"]);
+});
+
+test("blank or missing titles are saved as Untitled", async () => {
+  const f = fixture();
+  for (const title of [undefined, "", "   "]) {
+    const saved = await f.store.saveDraft({ ...drawing(), title });
+    assert.equal(f.records.get(saved.id).value.title, "Untitled");
+  }
+});
+
+test("titles over 60 graphemes or not text cannot write", async () => {
+  const f = fixture();
+  await f.store.saveDraft({ ...drawing(), title: "a".repeat(60) });
+  await f.store.saveDraft({ ...drawing(), title: "👩‍👩‍👧".repeat(30) });
+  const writes = f.calls.length;
+  for (const title of ["a".repeat(61), "👍".repeat(61), 42]) {
+    await assert.rejects(f.store.saveDraft({ ...drawing(), title }), /title/);
+  }
+  assert.equal(f.calls.length, writes);
+});
+
+test("records without a title are rejected as damaged", async () => {
+  const f = fixture();
+  const saved = await f.store.saveDraft(drawing());
+  delete f.records.get(saved.id).value.title;
+  await assert.rejects(f.store.loadDraft(saved.id), /damaged/);
+  await assert.rejects(f.store.listDrafts(), /damaged/);
+});
+
+test("editor RGBA saves and updates write the title", async () => {
+  const { rgbaBoard } = await import("../src/storage/rgbaBoard.js");
+  const f = fixture({ boardIO: rgbaBoard });
+  const saved = await f.store.saveDraft({ ...drawing(32, "#00000000"), title: "Sky" });
+  assert.equal(f.records.get(saved.id).value.title, "Sky");
+  await f.store.updateDraft(saved.id, { ...drawing(32, "#00000000"), title: "" });
+  assert.equal(f.records.get(saved.id).value.title, "Untitled");
+});
+
+test("board-convert helpers require a valid title", async () => {
+  const { saveBoard, updateBoard } = await import("../lexicons/board-convert.js");
+  const agent = { assertDid: "did:plc:owner" };
+  const pixels = Array(4).fill("#123456");
+  await assert.rejects(saveBoard(agent, pixels, 2), /title/);
+  await assert.rejects(saveBoard(agent, pixels, 2, ""), /title/);
+  await assert.rejects(updateBoard(agent, pixels, 2, "rkey", "a".repeat(61)), /title/);
+});

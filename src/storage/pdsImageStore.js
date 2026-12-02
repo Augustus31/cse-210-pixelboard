@@ -1,10 +1,13 @@
-import { saveBoard, loadBoard, updateBoard } from "../../lexicons/board-convert.js";
+import {
+  saveBoard, loadBoard, updateBoard, isValidTitle, validateTitle,
+} from "../../lexicons/board-convert.js";
 import { BOARD_COLLECTION, createOAuthAgent } from "./oauthAgent.js";
 import { timeFromRecordKey } from "./recordTime.js";
 export { timeFromRecordKey } from "./recordTime.js";
 
 const RKEY = /^(?!\.{1,2}$)[a-zA-Z0-9._~:-]{1,512}$/;
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i;
+export const DEFAULT_TITLE = "Untitled";
 const validTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
 
 /**
@@ -38,13 +41,19 @@ export function createPdsImageStore({
   const validateId = (id) => {
     if (typeof id !== "string" || !RKEY.test(id)) throw new Error("Invalid drawing id.");
   };
-  function snapshot({ size, pixels } = {}) {
+  function snapshot({ size, pixels, title } = {}) {
     if (!Number.isInteger(size) || size < 1 || size > 512 || !Array.isArray(pixels)
       || pixels.length !== size * size
       || !Array.from(pixels).every((p) => typeof p === "string" && HEX.test(p))) {
       throw new Error("Drawings require size 1–512 and size × size hex color pixels.");
     }
-    return { size, pixels: pixels.slice() };
+    if (title !== undefined && typeof title !== "string") {
+      throw new Error("Drawing title must be text.");
+    }
+    // A blank title is saved as "Untitled"; any other title is saved exactly as typed.
+    const name = title === undefined || title.trim() === "" ? DEFAULT_TITLE : title;
+    validateTitle(name);
+    return { size, pixels: pixels.slice(), title: name };
   }
   function agentFor(existing) {
     const time = now().toISOString();
@@ -64,7 +73,8 @@ export function createPdsImageStore({
     const value = entry?.value;
     if (value?.$type !== collection || !Number.isInteger(value.width)
       || value.width < 1 || value.width > 512 || value.height !== value.width
-      || value.image?.mimeType !== "image/png" || !value.image.ref?.$link) {
+      || value.image?.mimeType !== "image/png" || !value.image.ref?.$link
+      || !isValidTitle(value.title)) {
       throw new Error("Unsupported or damaged PDS drawing record.");
     }
     return id;
@@ -108,21 +118,23 @@ export function createPdsImageStore({
   const savedTime = (entry) => validTime(entry.value.updatedAt) ? entry.value.updatedAt
     : validTime(entry.value.createdAt) ? entry.value.createdAt : timeFromRecordKey(entry.id);
   async function decode(agent, entry) {
-    const drawing = snapshot(await boardIO.loadBoard(agent, entry.id));
+    const { size, pixels } = await boardIO.loadBoard(agent, entry.id);
     checkEntry(entry, agent.assertDid);
+    const drawing = snapshot({ size, pixels, title: entry.value.title });
     return { ...drawing, id: entry.id, uri: entry.uri, cid: entry.cid, savedAt: savedTime(entry) };
   }
 
   /**
    * Saves a copy of the drawing as a new PDS record.
-   * @param {{size: number, pixels: string[]}} canvas - The current drawing.
+   * @param {{size: number, pixels: string[], title?: string}} canvas - The current drawing.
+   *   A missing or blank title is saved as "Untitled".
    * @returns {Promise<object>} The saved drawing, including its record URI and CID.
    */
   async function saveDraft(canvas) {
     const drawing = snapshot(canvas);
     const agent = agentFor();
     const did = agent.assertDid;
-    const result = await boardIO.saveBoard(agent, drawing.pixels, drawing.size);
+    const result = await boardIO.saveBoard(agent, drawing.pixels, drawing.size, drawing.title);
     const id = idFromUri(result.uri, did);
     const entry = await getEntry(agent, id);
     if (!entry) throw new Error("PDS save could not be confirmed. Reload before retrying.");
@@ -151,7 +163,8 @@ export function createPdsImageStore({
   /**
    * Updates the same record and preserves its creation time.
    * @param {string} id - The existing record key.
-   * @param {{size: number, pixels: string[]}} canvas - The replacement drawing.
+   * @param {{size: number, pixels: string[], title?: string}} canvas - The replacement drawing.
+   *   A missing or blank title is saved as "Untitled".
    * @returns {Promise<object>} The updated drawing, including its record URI and CID.
    */
   async function updateDraft(id, canvas) {
@@ -161,7 +174,9 @@ export function createPdsImageStore({
     if (!entry) throw new Error("This drawing no longer exists. Save it as a new drawing.");
     const agent = agentFor(entry);
     if (agent.assertDid !== readAgent.assertDid) throw new Error("Your account changed.");
-    const result = await boardIO.updateBoard(agent, drawing.pixels, drawing.size, id);
+    const result = await boardIO.updateBoard(
+      agent, drawing.pixels, drawing.size, id, drawing.title,
+    );
     if (idFromUri(result.uri, agent.assertDid) !== id) {
       throw new Error("PDS returned another drawing.");
     }
