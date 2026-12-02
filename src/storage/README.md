@@ -16,8 +16,9 @@ stays open. Starting a different canvas size creates a new record. A refresh sta
 a new editing session; reopening saved work belongs to the future gallery flow.
 There is no four-draft limit and no local storage or simulated-login fallback.
 
-Drawing names are still used for PNG download filenames. They are not persisted
-because this change does not introduce a title field in the record schema.
+The drawing name from the title box is saved in the record's required `title`
+field on every save and update, exactly as typed. A blank or whitespace-only name
+is saved as `Untitled`. The name is also still used for PNG download filenames.
 
 ## Modules
 
@@ -44,25 +45,27 @@ const store = await createAuthenticatedPdsStore(
   { boardIO: rgbaBoard },
   () => import('./Oauth/oauthClient.js'),
 );
-const saved = await store.saveDraft({ size, pixels });
-await store.updateDraft(saved.id, { size, pixels });
+const saved = await store.saveDraft({ size, pixels, title });
+await store.updateDraft(saved.id, { size, pixels, title });
 ```
 
 This example is for a module in `src/`. The legacy method names `saveDraft`,
 `loadDraft`, `listDrafts`, `updateDraft`, and `deleteDraft` remain available for
 callers; they no longer imply a separate drafts UI or a four-record limit.
-Results contain `{ id, size, pixels, savedAt, uri, cid }`. Saving does not submit
+Results contain `{ id, size, pixels, title, savedAt, uri, cid }`. Saving does not submit
 work to a game or post it on Bluesky. A later gallery can use the read/list/update
 methods without adding that UI to this change.
 
 ## Format and validation
 
 Collection: `cloud.pixelboard.imageBoard`. Records contain a PNG `image` blob,
-`width`, `height`, and optional `createdAt` and `updatedAt`. Updating preserves
+`width`, `height`, a `title` of 1–60 graphemes (at most 600 UTF-8 bytes), and
+optional `createdAt` and `updatedAt`. Updating preserves
 creation time. Older records use their TID time as a fallback.
 
-The store validates square dimensions from 1 to 512, pixel count, and RGB/RGBA hex
-colors. The main page still offers its existing 32, 64, 128, and 256 size choices;
+The store validates square dimensions from 1 to 512, pixel count, RGB/RGBA hex
+colors, and the title. Records without a valid `title` are rejected as damaged, so
+drawings saved before `title` was added must be deleted from the PDS. The main page still offers its existing 32, 64, 128, and 256 size choices;
 this change neither rescales existing artwork nor changes the size picker.
 There is no additional fixed PNG byte limit. PDS errors are reported to callers,
 and updates/deletes use `swapRecord` when a CID is available.

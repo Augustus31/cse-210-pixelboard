@@ -1,4 +1,5 @@
 import { BOARD_COLLECTION } from './oauthAgent.js';
+import { validateTitle } from '../../lexicons/board-convert.js';
 
 /**
  * Converts editor colors to a PNG without flattening empty or translucent cells.
@@ -54,15 +55,17 @@ export async function decodeRgba(blob, size) {
  * @param {object} agent - The authenticated PDS request adapter.
  * @param {string[]} pixels - Row-major RGB or RGBA hex colors.
  * @param {number} size - Width and height in cells.
+ * @param {string} title - The drawing name.
  * @param {string} [rkey] - The record to update; omit it to create a drawing.
  * @returns {Promise<{uri: string, cid: string}>} The saved record identifiers.
  */
-async function write(agent, pixels, size, rkey) {
+async function write(agent, pixels, size, title, rkey) {
+  validateTitle(title);
   const { data: uploaded } = await agent.uploadBlob(await encodeRgba(pixels, size));
   if (!uploaded?.blob) throw new Error('PDS did not return a PNG reference.');
   const body = {
     repo: agent.assertDid, collection: BOARD_COLLECTION,
-    record: { image: uploaded.blob, width: size, height: size },
+    record: { image: uploaded.blob, width: size, height: size, title },
     ...(rkey ? { rkey } : {}),
   };
   const method = rkey ? 'putRecord' : 'createRecord';
@@ -77,18 +80,20 @@ export const rgbaBoard = {
    * @param {object} agent - The authenticated PDS request adapter.
    * @param {string[]} pixels - Row-major hex colors.
    * @param {number} size - Width and height in cells.
+   * @param {string} title - The drawing name.
    * @returns {Promise<{uri: string, cid: string}>} The new record identifiers.
    */
-  saveBoard: (agent, pixels, size) => write(agent, pixels, size),
+  saveBoard: (agent, pixels, size, title) => write(agent, pixels, size, title),
   /**
-   * Replaces the PNG in an existing drawing record.
+   * Replaces the PNG and title in an existing drawing record.
    * @param {object} agent - The authenticated PDS request adapter.
    * @param {string[]} pixels - Row-major hex colors.
    * @param {number} size - Width and height in cells.
    * @param {string} id - The record key to keep.
+   * @param {string} title - The drawing name.
    * @returns {Promise<{uri: string, cid: string}>} The updated record identifiers.
    */
-  updateBoard: (agent, pixels, size, id) => write(agent, pixels, size, id),
+  updateBoard: (agent, pixels, size, id, title) => write(agent, pixels, size, title, id),
   /**
    * Reads a saved PNG and restores its editable colors.
    * @param {object} agent - The authenticated PDS request adapter.
