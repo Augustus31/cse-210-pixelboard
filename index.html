@@ -31,15 +31,7 @@
           </div>
         </nav>
       </header>
-      <main class="page-body with-drafts">
-        <details class="card drafts-column" open>
-          <summary id="drafts-heading">Drafts</summary>
-          <button id="save-draft" class="primary" type="button">Save draft</button>
-          <p id="draft-limit" class="drafts-empty" role="status"></p>
-          <ul id="draft-list" class="draft-list" aria-label="Saved drafts, newest first"></ul>
-          <p id="drafts-empty" class="drafts-empty">No saved drafts.</p>
-        </details>
-
+      <main class="page-body">
         <section class="editor" aria-label="Drawing workspace">
           <div class="title-row">
             <input id="title-input" class="title-input" type="text" value="Untitled"
@@ -107,18 +99,6 @@
         </aside>
       </main>
     </div>
-    <dialog id="load-dialog" class="draft-dialog" aria-labelledby="load-dialog-title">
-      <form method="dialog">
-        <p id="load-dialog-title">Load this draft? It will replace the current canvas.</p>
-        <div class="dialog-buttons"><button value="cancel">Cancel</button><button value="load" class="primary" autofocus>Load</button></div>
-      </form>
-    </dialog>
-    <dialog id="unsaved-dialog" class="draft-dialog" aria-labelledby="unsaved-dialog-title">
-      <form method="dialog">
-        <p id="unsaved-dialog-title">Your current canvas is not saved.</p>
-        <div class="dialog-buttons"><button value="cancel">Cancel</button><button value="discard">Load without saving</button><button value="save" class="primary" autofocus>Save, then load</button></div>
-      </form>
-    </dialog>
     <script type="module">
       import { startSplatter } from './src/background/splatter.js';
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';

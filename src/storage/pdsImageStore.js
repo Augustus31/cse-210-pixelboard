@@ -10,23 +10,21 @@ const validTime = (value) => typeof value === "string" && Number.isFinite(Date.p
 /**
  * Creates a store for drawings saved in the signed-in user's PDS.
  * Uses board-convert.js to convert, save, load, and update drawings.
- * @param {object} options - Request functions, draft limits, and the save-time clock.
+ * @param {object} options - Request functions and the save-time clock.
  * @param {Function} options.authFetch - Sends authenticated requests to the user's PDS.
  * @param {Function} options.currentDid - Returns the current user's DID, or null when signed out.
  * @param {string} [options.collection] - The collection defined by the drawing schema.
- * @param {number} [options.maxDrafts=4] - The maximum number of saved drafts.
  * @param {object} [options.boardIO] - PNG operations; the editor supplies RGBA support.
  * @param {Function} [options.now] - Returns the current date for save timestamps.
  * @returns {object} Methods for saving, listing, loading, updating, and deleting drawings.
  */
 export function createPdsImageStore({
-  authFetch, currentDid, collection = BOARD_COLLECTION, maxDrafts = 4,
+  authFetch, currentDid, collection = BOARD_COLLECTION,
   now = () => new Date(), boardIO = { saveBoard, loadBoard, updateBoard },
 }) {
   if (collection !== BOARD_COLLECTION) {
     throw new Error(`Use the Lexicon collection ${BOARD_COLLECTION}.`);
   }
-  if (!Number.isInteger(maxDrafts) || maxDrafts < 1) throw new Error("Invalid draft limit.");
   // Check the request functions now. Sign-in is checked when an operation runs.
   createOAuthAgent({ authFetch, currentDid });
   const idFromUri = (uri, did) => {
@@ -124,9 +122,6 @@ export function createPdsImageStore({
     const drawing = snapshot(canvas);
     const agent = agentFor();
     const did = agent.assertDid;
-    if ((await entries(agent)).length >= maxDrafts) {
-      throw new Error("Delete a draft before saving.");
-    }
     const result = await boardIO.saveBoard(agent, drawing.pixels, drawing.size);
     const id = idFromUri(result.uri, did);
     const entry = await getEntry(agent, id);
@@ -163,7 +158,7 @@ export function createPdsImageStore({
     const drawing = snapshot(canvas);
     const readAgent = agentFor();
     const entry = await getEntry(readAgent, id);
-    if (!entry) throw new Error("This drawing no longer exists. Save it as a new draft.");
+    if (!entry) throw new Error("This drawing no longer exists. Save it as a new drawing.");
     const agent = agentFor(entry);
     if (agent.assertDid !== readAgent.assertDid) throw new Error("Your account changed.");
     const result = await boardIO.updateBoard(agent, drawing.pixels, drawing.size, id);

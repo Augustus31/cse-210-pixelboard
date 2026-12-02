@@ -1,46 +1,40 @@
 # Save / Load
 
-Drawings are stored as PNG blobs in the signed-in user's PDS, using the existing
-OAuth session and the `cloud.pixelboard.imageBoard` record schema. Storage never
-falls back to localStorage or a simulated login.
+The current page connects its existing Save button to the signed-in user's PDS.
+This update does not add a drafts column, gallery, title display, or load controls.
+The existing canvas size menu, drawing tools, OAuth implementation, and Save PNG
+behavior are retained.
 
 ## Page integration
 
-`index.html` calls `connectEditorStorage()` to connect the existing Save entry
-point and the original left-hand Drafts column to PDS storage.
+`connectEditorStorage()` initializes the existing OAuth session and connects the
+Save entry point in `src/canvas/save.js`. The button shows progress and readable
+success, failure, and signed-out messages. Repeated clicks cannot overlap saves.
 
-- **Save** creates a record, or updates the record last saved or loaded.
-- **Save draft** creates a separate snapshot, up to four saved drawings.
-- Clicking a draft once selects it; clicking again asks to load it. Unsaved work
-  offers Save, then load; Load without saving; or Cancel.
-- Loading is one undo step, including changes of canvas size.
-- Delete removes the PDS record after confirmation and keeps the current canvas.
-- Signing out clears the account's draft list from the page.
+The first save creates a record. Later saves update the same record while the page
+stays open. Starting a different canvas size creates a new record. A refresh starts
+a new editing session; reopening saved work belongs to the future gallery flow.
+There is no four-draft limit and no local storage or simulated-login fallback.
 
-The drafts UI is adapted from `archive/drafts/`; the archived files are unchanged.
-Drawing names are editor-only and are used for PNG download filenames. The shared
-record schema has no title field, so names are not saved or restored.
+Drawing names are still used for PNG download filenames. They are not persisted
+because this change does not introduce a title field in the record schema.
 
 ## Modules
 
-| Module | Responsibility |
-| --- | --- |
-| `editorStorage.js` | Connects OAuth, the existing Save entry point, and drafts controls. |
-| `editorDrawing.js` | Copies the current grid and restores drawings through the canvas model. |
-| `drafts/` | Adapts the original list, thumbnails, load dialogs, and unsaved-work checks. |
-| `pdsImageStore.js` | Saves, lists, loads, updates, and deletes records; validates data and timestamps. |
-| `oauthAgent.js` | Adapts `authFetch` and `currentDid` to the PDS request methods. |
-| `rgbaBoard.js` | Encodes and decodes the current editor's PNGs without flattening transparency. |
-| `authenticatedPdsStore.js` | Initializes OAuth before constructing a store for other callers. |
-| `recordTime.js` | Reads creation times from older TID record keys. |
-| `pngCodec.js` | Retains the earlier RGB codec and its compatibility tests; not used by this UI. |
+- `editorStorage.js`: connects Save to OAuth and PDS, retaining the current record for updates.
+- `editorDrawing.js`: copies current pixels and dimensions without changing the grid.
+- `pdsImageStore.js`: provides PDS save, load, update, list, and delete operations.
+- `oauthAgent.js`: adapts `authFetch` and synchronous `currentDid` to PDS requests.
+- `rgbaBoard.js`: preserves transparent pixels when encoding and decoding PNGs.
+- `authenticatedPdsStore.js`: initializes OAuth for other storage callers.
+- `recordTime.js`: reads creation times from older TID record keys.
+- `pngCodec.js`: retains the earlier standalone RGB codec and compatibility tests.
 
 The store defaults to the RGB helpers in `lexicons/board-convert.js`. The current
-RGBA editor supplies `rgbaBoard` through `boardIO`, using the same record schema
-and OAuth request adapter. Neither OAuth implementation nor shared conversion
-helper source is modified.
+editor supplies `rgbaBoard` through `boardIO` to preserve RGBA pixels. Both paths
+use the same PNG Blob record schema and OAuth session.
 
-## Storage API
+## Storage API for later integration
 
 ```js
 import { createAuthenticatedPdsStore } from './storage/authenticatedPdsStore.js';
@@ -54,28 +48,26 @@ const saved = await store.saveDraft({ size, pixels });
 await store.updateDraft(saved.id, { size, pixels });
 ```
 
-The example is for a module in `src/`. It loads the OAuth client directly because
-the request adapter needs the synchronous `currentDid()` function.
+This example is for a module in `src/`. The legacy method names `saveDraft`,
+`loadDraft`, `listDrafts`, `updateDraft`, and `deleteDraft` remain available for
+callers; they no longer imply a separate drafts UI or a four-record limit.
+Results contain `{ id, size, pixels, savedAt, uri, cid }`. Saving does not submit
+work to a game or post it on Bluesky. A later gallery can use the read/list/update
+methods without adding that UI to this change.
 
-`saveDraft`, `listDrafts`, `loadDraft`, `updateDraft`, and `deleteDraft` are async.
-Drawing results contain `{ id, size, pixels, savedAt, uri, cid }`. A missing record
-returns null on load and false on deletion. Errors have readable messages for the
-page to display. `uri` can be passed to backend integration as `boardLink`; saving
-does not submit a drawing to a game or post it on Bluesky.
+## Format and validation
 
-## Format and limits
+Collection: `cloud.pixelboard.imageBoard`. Records contain a PNG `image` blob,
+`width`, `height`, and optional `createdAt` and `updatedAt`. Updating preserves
+creation time. Older records use their TID time as a fallback.
 
-Records contain a PNG `image` blob, `width`, `height`, and optional `createdAt` and
-`updatedAt` timestamps. Updates preserve creation time and advance update time.
-Older records without timestamps use their TID creation time as a fallback.
+The store validates square dimensions from 1 to 512, pixel count, and RGB/RGBA hex
+colors. The main page still offers its existing 32, 64, 128, and 256 size choices;
+this change neither rescales existing artwork nor changes the size picker.
+There is no additional fixed PNG byte limit. PDS errors are reported to callers,
+and updates/deletes use `swapRecord` when a CID is available.
 
-The store accepts square drawings from 1 to 512 cells per side. The current page
-offers 32, 64, 128, and 256. RGB callers use `#rrggbb` pixels; the editor adapter
-also supports `#rrggbbaa`. There is no additional fixed PNG byte limit; actual PDS
-upload errors are reported. Updates and deletes use `swapRecord` when a CID is
-available, and requests check the account before and after network operations.
-
-## Verification
+## Checks
 
 ```sh
 npm run lint
@@ -83,16 +75,14 @@ npm test
 npm run build
 ```
 
-All 518 repository tests, lint, and the production build passed before submission.
-Node tests use simulated PDS responses and canvas primitives. They cover RGBA
-storage, errors, update identity, deletion, Save versus Save draft, session cleanup,
-and loading/undo across grid sizes.
+Node tests use simulated PDS responses and canvas primitives. They cover the storage
+API, OAuth account checks, PNG alpha, and persistence without a four-record cap.
 
-On December 1, 2026, the current page was verified with a real account and PDS:
-save, listing after refresh, two-click loading, updating the same record, undo/redo
-across sizes, and cancelling a load over unsaved edits passed. All 4,096 reloaded
-pixels matched the PDS PNG, including 4,094 transparent cells. The record URI and
-creation time stayed unchanged while update time and the PNG reference changed.
-The original user drawing was not modified. The new test record was retained;
-real deletion was not repeated in this run. Backend submission is not covered by
-these checks.
+The simplified Save handler was checked with a real signed-in account on December 1,
+2026. The first Save created a PDS record, and another Save after editing updated the
+same record. Record counts were 6 before testing, 7 after saving, and 7 after updating.
+Creation time was preserved, update time advanced, and the six existing records were
+unchanged. All 1,024 pixels in the saved 32 × 32 PNG matched the canvas PNG export,
+including 1,023 transparent pixels. Lint, all 515 Node tests, and the production build
+passed. Account checks in the storage API have Node test coverage; signing out and
+switching accounts were not exercised with the live account.

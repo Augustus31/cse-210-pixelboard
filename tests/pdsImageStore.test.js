@@ -136,14 +136,15 @@ test("legacy records without timestamps still load", async () => {
   assert.equal(timeFromRecordKey("legacy"), new Date(0).toISOString());
 });
 
-test("snapshot limit blocks new saves but allows updates and deletion", async () => {
+test("saving has no four-draft cap and does not need to list existing drawings", async () => {
   const f = fixture();
   let saved;
-  for (let i = 0; i < 4; i++) saved = await f.store.saveDraft(drawing());
-  await assert.rejects(f.store.saveDraft(drawing()), /Delete a draft/);
+  for (let i = 0; i < 5; i++) saved = await f.store.saveDraft(drawing());
+  assert.equal(f.records.size, 5);
+  assert.equal(f.calls.some((call) => call.method === "listRecords"), false);
   await f.store.updateDraft(saved.id, drawing(40));
+  assert.equal(f.records.size, 5);
   await f.store.deleteDraft(saved.id);
-  await f.store.saveDraft(drawing());
   assert.equal(f.records.size, 4);
 });
 
