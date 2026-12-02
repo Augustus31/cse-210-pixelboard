@@ -2,7 +2,7 @@ import test, { describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setGridSize, setCell } from '../src/canvas/main.js';
 import {
-  save, fileNameFromTitle, makeImage, DEFAULT_FILE_NAME,
+  save, setSaveHandler, fileNameFromTitle, makeImage, DEFAULT_FILE_NAME,
 } from '../src/canvas/save.js';
 
 const RED = '#ff0000ff';
@@ -83,7 +83,13 @@ describe('makeImage', () => {
 });
 
 describe('save', () => {
-  test('save can be called and does nothing yet', () => {
-    assert.equal(save({ title: 'cat' }), undefined);
+  test('save forwards to the connected storage handler and returns its result', async () => {
+    let title;
+    setSaveHandler(async (drawing) => { title = drawing.title; return true; });
+    try {
+      assert.equal(await save({ title: 'cat' }), true);
+      assert.equal(title, 'cat');
+    } finally { setSaveHandler(null); }
+    await assert.rejects(save({ title: 'cat' }), /not ready/);
   });
 });
