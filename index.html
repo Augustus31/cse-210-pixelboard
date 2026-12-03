@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f4f2" />
+    <title>Pixelboard</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="splatter-bg" aria-hidden="true"></canvas>
+    <div class="frame">
+      <header class="site-header">
+        <a class="brand" href="./">Pixelboard</a>
+        <nav class="site-nav" aria-label="Page">
+          <div class="account" role="group" aria-label="Account">
+            <button id="login-button" class="nav-link" type="button" aria-expanded="false"
+              aria-controls="login-popover" disabled>Log in</button>
+            <div id="account-user" class="account-user" hidden>
+              <span id="account-name" class="account-name"></span>
+              <button id="logout-button" class="nav-link" type="button">Log out</button>
+            </div>
+            <form id="login-popover" class="popover login-popover" aria-labelledby="login-title" hidden>
+              <p id="login-title" class="login-title">Log in with Bluesky</p>
+              <label for="login-handle">Handle</label>
+              <input id="login-handle" type="text" placeholder="you.bsky.social"
+                autocapitalize="none" autocomplete="username" spellcheck="false" />
+              <p id="login-message" class="login-message" role="status"></p>
+              <button id="login-continue" class="button primary" type="submit">Continue</button>
+            </form>
+          </div>
+        </nav>
+      </header>
+      <main class="page-body">
+        <section class="editor" aria-label="Drawing workspace">
+          <div class="title-row">
+            <input id="title-input" class="title-input" type="text" value="Untitled"
+              aria-label="Drawing name" spellcheck="false" maxlength="60" />
+            <div class="size-picker">
+              <select id="size-select" class="field size-select" aria-label="Grid size">
+                <option value="32">32 × 32</option>
+                <option value="64">64 × 64</option>
+                <option value="128">128 × 128</option>
+                <option value="256">256 × 256</option>
+              </select>
+              <div id="size-confirm" class="popover size-confirm" role="alertdialog"
+                aria-labelledby="size-confirm-text" hidden>
+                <p id="size-confirm-text" class="size-confirm-text">A new size erases the drawing.</p>
+                <div class="size-confirm-buttons">
+                  <button id="size-cancel" class="button secondary" type="button">Cancel</button>
+                  <button id="size-accept" class="button primary" type="button">Change size</button>
+                </div>
+              </div>
+            </div>
+            <button id="save-button" class="button title-button" type="button" aria-label="Save">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+              </svg>
+              <span class="title-button-text">Save</span>
+            </button>
+            <button id="save-png-button" class="button title-button" type="button" aria-label="Save PNG">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 3v10M6 9l4 4 4-4M3 17h14"/>
+              </svg>
+              <span class="title-button-text">Save PNG</span>
+            </button>
+          </div>
+          <div id="viewport" class="canvas-stage"><div id="stage"></div></div>
+          <div class="swatches-row">
+            <div class="used-colors"></div>
+            <span class="color-separator" aria-hidden="true"></span>
+            <div id="swatches"></div>
+          </div>
+          <div id="status" class="status-row" role="status"></div>
+        </section>
+        <aside class="colors" aria-label="Colors and tools">
+          <div id="color-picker"></div>
+          <div class="hex-row">
+            <div id="hex-input"></div>
+            <div id="eyedropper-button"></div>
+          </div>
+          <div class="tool-panel">
+            <div class="tool-group">
+              <div id="toolbar"></div>
+            </div>
+            <div class="tool-group">
+              <div id="stroke-panel"></div>
+            </div>
+            <div class="tool-group">
+              <div id="history-buttons"></div>
+            </div>
+            <div class="zoom-row">
+              <span class="zoom-label">Zoom</span>
+              <div id="zoom-controls"></div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <script type="module">
+      import { startSplatter } from './src/background/splatter.js';
+      import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
+      import { beginStep, endStep } from './src/canvas/history.js';
+      import { save, savePng } from './src/canvas/save.js';
+      import { connectEditorStorage } from './src/storage/editorStorage.js';
+      import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
+      import { createPointerInput } from './src/canvas/UI/pointerInputUI.js';
+      import { createCanvasStage } from './src/canvas/UI/canvasStageUI.js';
+      import { createToolbar } from './src/canvas/UI/toolbarUI.js';
+      import { createStrokePanel } from './src/canvas/UI/strokePanelUI.js';
+      import { createSizePicker } from './src/canvas/UI/sizePickerUI.js';
+      import { createHistoryButtons } from './src/canvas/UI/historyButtonsUI.js';
+      import { createShortcuts } from './src/canvas/UI/shortcutsUI.js';
+      import { createZoomControls } from './src/canvas/UI/zoomControlsUI.js';
+      import {
+        createColorPicker,
+        createHexInput,
+        createSwatch,
+        createLastUsedColors,
+      } from './src/color/main.js';
+      import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
+      import { tool } from './src/canvas/tools/main.js';
+      import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
+
+      // Each message shows below the canvas for 5 seconds
+      const statusElement = document.getElementById('status');
+      let statusTimer = null;
+      subscribeToStatus((text) => {
+        statusElement.textContent = text;
+        clearTimeout(statusTimer);
+        statusTimer = setTimeout(() => {
+          statusElement.textContent = '';
+        }, 5000);
+      });
+
+      // Login leaves the page, so the drawing is kept in this tab and comes back after.
+      // It is restored here, before the canvas is made, so the canvas gets its size.
+      const keptDrawing = restoreDrawing();
+      if (keptDrawing) {
+        document.getElementById('title-input').value = keptDrawing.title;
+      }
+
+      async function signInKeepingDrawing(handle) {
+        keepDrawing({ title: document.getElementById('title-input').value });
+        try {
+          await signIn(handle);
+        } catch (error) {
+          // The page did not leave, so the kept drawing is not needed
+          forgetKeptDrawing();
+          throw error;
+        }
+      }
+
+      createAccountMenu({
+        initAuth, signIn: signInKeepingDrawing, showStatus,
+        signOut: async () => {
+          try { await signOut(); }
+          finally { window.dispatchEvent(new Event('storage-signed-out')); }
+        },
+      });
+
+      // --- colors ---
+
+      // The color picker changes the central color. The pencil and the fill tool paint with
+      // the central color. The picker is as wide as the colors column. The column grows with
+      // the canvas (--colors-width), so the picker follows its width.
+      const colorPickerElement = document.getElementById('color-picker');
+      let colorPickerWidth = colorPickerElement.clientWidth;
+      const colorPicker = createColorPicker(colorPickerElement, { width: colorPickerWidth });
+
+      function onColorColumnResize() {
+        const newWidth = colorPickerElement.clientWidth;
+        if (newWidth === colorPickerWidth) {
+          return;
+        }
+        colorPickerWidth = newWidth;
+        colorPicker.resize(newWidth);
+      }
+      new ResizeObserver(onColorColumnResize).observe(colorPickerElement);
+
+      // The hex text box below the picker shows and changes the central color.
+      createHexInput('#hex-input');
+
+      // The swatches below the canvas. The CSS fits their size to the row.
+      const SWATCH_SIZE = 26;
+      createSwatch('#swatches', { size: SWATCH_SIZE });
+
+      // The used colors at the left of the swatches. The CSS uses the counts for its columns.
+      const USED_COLOR_COUNT = 5;
+      const colorsRow = document.querySelector('.swatches-row');
+      colorsRow.style.setProperty('--used-color-count', String(USED_COLOR_COUNT));
+      colorsRow.style.setProperty('--swatch-count', String(DEFAULT_SWATCH_COLORS.length));
+
+      const lastUsedColors = createLastUsedColors('.used-colors', {
+        max: USED_COLOR_COUNT,
+        showSlots: true,
+      });
+
+      // A pencil or fill stroke adds the central color to the used colors
+      function rememberUsedColor() {
+        if (tool === 'pencil') {
+          lastUsedColors.remember();
+        }
+        if (tool === 'fill') {
+          lastUsedColors.remember();
+        }
+      }
+
+      // --- canvas ---
+
+      const stageElement = document.getElementById('stage');
+      const canvasStage = createCanvasStage(document.getElementById('viewport'), stageElement);
+
+      createSizePicker({
+        select: document.getElementById('size-select'),
+        confirm: document.getElementById('size-confirm'),
+        cancelButton: document.getElementById('size-cancel'),
+        acceptButton: document.getElementById('size-accept'),
+        onApply: canvasStage.applyGridSize,
+      });
+
+      // --- save ---
+
+      const titleInput = document.getElementById('title-input');
+      connectEditorStorage({ showStatus });
+      document.getElementById('save-button').addEventListener('click', () => {
+        save({ title: titleInput.value }).catch((error) => showStatus(error.message));
+      });
+
+      // The cell size on screen can have a half pixel. A PNG cell must be whole pixels,
+      // or its edges are blurred, so the PNG uses the whole part.
+      function onSavePng() {
+        let pngCellSize = Math.floor(canvasStage.getCellSize());
+        if (pngCellSize < 1) {
+          pngCellSize = 1;
+        }
+        savePng({ title: titleInput.value, cellSize: pngCellSize, onError: showStatus });
+      }
+      document.getElementById('save-png-button').addEventListener('click', onSavePng);
+
+      // --- tools ---
+
+      createToolbar('#toolbar');
+      // The eyedropper button is next to the hex box, not in the toolbar.
+      createToolbar('#eyedropper-button', { tools: ['eyedropper'] });
+
+      createStrokePanel('#stroke-panel', {
+        showSizeInput: false,
+        sizeLabel: 'Size',
+        showBlendToggle: true,
+      });
+
+      createHistoryButtons('#history-buttons');
+      createZoomControls('#zoom-controls');
+
+      // P, E, I, F, Ctrl+Z, + - 0
+      createShortcuts();
+
+      // The pointer input sends the pointer events on the stage to the active tool
+      createPointerInput(stageElement, {
+        getCanvasRect: canvasStage.getCanvasRect,
+        onHover: canvasStage.showHover,
+        onLeave: canvasStage.hideHover,
+
+        // One stroke is one undo step
+        onStrokeStart: () => {
+          beginStep();
+          rememberUsedColor();
+        },
+        onStrokeEnd: endStep,
+      });
+
+      // The paint splatter behind the frame. The canvas does not take clicks,
+      // so clicks do not add splats.
+      startSplatter(document.getElementById('splatter-bg'), {
+        palette: 'pastel',
+        pixelSize: 8,
+        clickToSplat: false,
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,751 @@
+/* Paper background, white frame, dark outline. */
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--line);
+  background: var(--paper);
+  font-synthesis: none;
+  --line: #1e1e1e;
+  --muted: #6b7280;
+  /* The page behind the frame, and behind the canvas */
+  --paper: #f4f4f2;
+  /* The background of a light control on hover or focus */
+  --hover: #f1f3f5;
+  /* The background of a dark button on hover */
+  --dark-hover: #343a40;
+  --accent: #1971c2;
+  --hand: "Comic Neue", "Segoe Print", "Bradley Hand", "Chalkboard SE", Georgia, serif;
+  /* The space between the edge of the window and the frame */
+  --page-gap: 16px;
+  /* The frame size, in CSS pixels. At a browser zoom of 100%, it does not change
+     with the window size. On a smaller window, the page scrolls. */
+  --frame-width: 1100px;
+  --frame-height: 800px;
+  /* The room for the canvas square: the frame height less the other parts.
+     244px is the height of all the other parts: the frame line (2 x 2px), the header (70px),
+     the page padding (24px + 12px), the title row (40px), the swatches row (32px),
+     the status row (20px), and the row gaps (3 x 14px). */
+  --canvas-room: calc(var(--frame-height) - 244px);
+  /* The number of cells on the side of the largest grid size (256 x 256).
+     The canvas size is a multiple of this number, so each grid size in the size menu
+     gets a whole number of screen pixels for each cell, and the canvas size does not change
+     when the grid size changes. */
+  --grid-cells: 256;
+  /* The smallest step of a cell size. canvasStageUI.js sets it to 0.5px on a screen with
+     2 screen pixels in each CSS pixel, so the canvas can grow in steps of 128px, not 256px. */
+  --cell-pixel: 1px;
+  /* The room is made a little smaller, so each cell is a whole number of screen pixels.
+     A cell with a part of a screen pixel makes the checkerboard and the colors disagree in Safari.
+     4px is the line of the canvas window (2 x 2px). */
+  --canvas-size: calc(
+    round(down, var(--canvas-room) - 4px, var(--grid-cells) * var(--cell-pixel)) + 4px
+  );
+  /* The height of the colors column: from the top of the canvas to the bottom of the
+     swatches row. 46px is the row gap (14px) and the swatches row (32px). */
+  --colors-height: calc(var(--canvas-size) + 46px);
+  /* The width of the colors column. The color picker is as tall as the column is wide
+     (wheel: width - 40px, alpha bar: 40px), so the column height is its width + 344px.
+     344px is the height below the picker: the hex box (30px + 14px gap) and the tools. */
+  --colors-width: max(200px, var(--colors-height) - 344px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The page is at least as high as the window. It scrolls only when the frame
+   does not fit: on a small window, or at a high zoom. */
+body {
+  min-height: 100vh;
+  margin: 0;
+  padding: var(--page-gap);
+  display: grid;
+}
+
+/* The animated paint splatter behind the frame. It fills the window and does not
+   take clicks. */
+#splatter-bg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* The frame holds all the content. It has a fixed size.
+   The auto margins put it in the middle of the window. On a window that is too small,
+   the margins become 0, so the page can scroll to all parts of the frame. */
+.frame {
+  width: var(--frame-width);
+  height: var(--frame-height);
+  margin: auto;
+  background: white;
+  border: 2px solid var(--line);
+  /* Two rows: the header, then the page body that takes the remaining height */
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* The bar at the top of the frame: the name at the left, the links at the right. */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px 12px;
+  border-bottom: 2px solid var(--line);
+}
+
+.brand {
+  flex: none;
+  font-family: var(--hand);
+  font-size: 2.6rem;
+  font-weight: 400;
+  letter-spacing: .02em;
+  line-height: 1;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The right side of the header: the page links, then the account area. */
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+  margin-left: 16px;
+}
+
+/* A header link looks like handwritten text, with no box around it. */
+.nav-link {
+  flex: none;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.nav-link:hover:enabled {
+  text-decoration: underline;
+}
+
+.nav-link:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+/* The account area: the Log in link, or the user name and the Log out link. */
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.account-user {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 0;
+}
+
+/* A long user name gets shorter, so the header stays on one line. */
+.account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A popover: a box that opens below its button, over the page. It does not move the layout.
+   Its right side is in line with the right side of the button.
+   The parent of the popover must have position: relative. */
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  padding: 14px;
+  background: white;
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 12px #0002;
+}
+
+/* The login form opens below the Log in link. */
+.login-popover {
+  width: 280px;
+  gap: 8px;
+}
+
+.login-title {
+  margin: 0 0 4px;
+  font-family: var(--hand);
+  font-size: 18px;
+}
+
+.login-popover label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.login-popover input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  font: inherit;
+  font-size: 12px;
+}
+
+.login-message {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.login-message:empty {
+  display: none;
+}
+
+/* The standard button: a dark outline, handwritten text, the icon before the text.
+   Add the class "button" to a button. Other classes only change its size or place. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: white;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.button:hover:enabled {
+  background: var(--hover);
+}
+
+/* A dark button: the main action of a form ("primary"), or a pressed button,
+   for example the active tool. On hover it stays dark, a little lighter. */
+.button.primary,
+.button[aria-pressed="true"] {
+  background: var(--line);
+  color: white;
+}
+
+.button.primary:hover:enabled,
+.button[aria-pressed="true"]:hover:enabled {
+  background: var(--dark-hover);
+}
+
+.button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+/* The standard text box or menu: a dark outline and handwritten text, 30px high.
+   Add the class "field". background-color, not background, so a menu keeps its arrow image. */
+.field {
+  height: 30px;
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background-color: white;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+
+.field:hover,
+.field:focus-visible,
+.title-input:focus-visible {
+  outline: none;
+  background-color: var(--hover);
+}
+
+/* The buttons of a form: Continue, Cancel, Change size */
+.primary,
+.secondary {
+  padding: 8px 12px;
+}
+
+.login-popover .primary {
+  justify-self: end;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* The area below the header: the editor at the left, the colors at the right.
+   The two columns are together in the middle of the frame. */
+.page-body {
+  min-height: 0;
+  padding: 24px 28px 12px;
+  display: grid;
+  grid-template-columns: var(--canvas-size) var(--colors-width);
+  justify-content: center;
+  align-content: center;
+  column-gap: 64px;
+}
+
+/* The editor column, from top to bottom: title row, canvas, swatches row, status. */
+.editor {
+  display: grid;
+  grid-template-rows: 40px var(--canvas-size) 32px 20px;
+  row-gap: 14px;
+}
+
+/* The side column, from top to bottom: color wheel, tools.
+   It starts at the same height as the canvas (title row + row gap).
+   It is at least as high as the canvas and the swatches row, and the space between its
+   parts makes its bottom align with the swatches row. It grows if its content is higher.
+   align-self: start stops the grid row from stretching it to the height of the editor. */
+.colors {
+  align-self: start;
+  margin-top: 54px;
+  min-height: var(--colors-height);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* The tools panel below the color wheel: one group of controls above the next. */
+.tool-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A group of controls */
+.tool-group {
+  display: grid;
+  gap: 6px;
+}
+
+
+/* The four tool buttons are in two columns. */
+.canvas-toolbar-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+/* The stroke controls: the slider on the first line,
+   then the blend button and the two shape buttons. */
+.canvas-stroke-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Less padding and smaller text, so the three buttons fit on one line */
+.canvas-stroke-panel button {
+  padding: 5px 5px;
+  font-size: 14px;
+}
+
+/* The shape buttons show an icon. The 0px text is still read by screen readers. */
+.canvas-stroke-panel .canvas-stroke-shape {
+  width: 44px;
+  height: 32px;
+  font-size: 0;
+}
+
+.canvas-stroke-panel .canvas-stroke-shape::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+}
+
+.canvas-stroke-panel .canvas-stroke-shape[data-shape="round"]::before {
+  border-radius: 50%;
+}
+
+/* A smaller blend image and check mark. !important overrides the inline style. */
+.canvas-stroke-panel .canvas-blend-toggle {
+  gap: 4px !important;
+}
+
+.canvas-stroke-panel .canvas-blend-image {
+  flex: none;
+  width: 20px !important;
+  height: 5px !important;
+}
+
+.canvas-stroke-panel .canvas-blend-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The first line of the stroke panel: the word "Size", then the slider */
+.stroke-size-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stroke-size-label {
+  flex: none;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+
+/* The slider: a black line with a white square on it */
+.canvas-stroke-slider {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.canvas-stroke-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--line);
+  border: 0;
+}
+
+.canvas-stroke-slider::-moz-range-track {
+  height: 2px;
+  background: var(--line);
+  border: 0;
+}
+
+/* The margin centers the 14px square on the 2px line */
+.canvas-stroke-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  background: white;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.canvas-stroke-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border: 2px solid var(--line);
+  border-radius: 0;
+}
+
+.canvas-stroke-slider:active::-webkit-slider-thumb {
+  background: var(--line);
+}
+
+.canvas-stroke-slider:active::-moz-range-thumb {
+  background: var(--line);
+}
+
+.canvas-stroke-slider:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Undo and Redo on the first line, Erase all on the second line. */
+.canvas-history-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.canvas-history-buttons button:last-child {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+/* The hex box, then the eyedropper button. The row is as tall as the hex box. */
+.hex-row {
+  display: flex;
+  gap: 6px;
+}
+
+/* Only as wide as "#rrggbbaa" (9 characters) and the padding. 1ch is the width of "0". */
+#hex-input {
+  flex: none;
+  width: calc(9ch + 20px);
+  font-size: 15px;
+}
+
+/* The eyedropper button fills the rest of the row: the icon, then the word "Eyedropper". */
+#eyedropper-button {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One button, so one column in place of the two toolbar columns */
+#eyedropper-button .canvas-toolbar-tools {
+  grid-template-columns: 1fr;
+}
+
+#eyedropper-button .button {
+  gap: 4px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+}
+
+/* The hex text box below the color picker */
+.hex-input {
+  width: 100%;
+}
+
+/* The word "Zoom", then the zoom controls */
+.zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zoom-label {
+  flex: none;
+  font-family: var(--hand);
+  font-size: 15px;
+}
+
+#zoom-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The zoom controls: zoom out, the percent, zoom in, reset. */
+.canvas-zoom-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Narrow buttons, so the row fits on one line */
+.canvas-zoom-controls button {
+  width: 30px;
+  padding: 5px 0;
+}
+
+.canvas-zoom-value {
+  flex: 1;
+  text-align: center;
+  font-family: var(--hand);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The title row: the drawing name, the size menu, Save, and Save PNG */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  border-bottom: 2px solid var(--line);
+}
+
+/* The drawing name has no box, so it looks like a title */
+.title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--hand);
+  font-size: 26px;
+  line-height: 38px;
+}
+
+/* The grid size menu, with its own arrow in place of the browser arrow */
+.size-select {
+  flex: none;
+  padding: 0 26px 0 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231e1e1e' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 10px 6px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Save and Save PNG: an icon, then the text */
+.title-button {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+}
+
+/* The confirm message opens below the size menu. */
+.size-picker {
+  position: relative;
+  flex: none;
+}
+
+.size-confirm {
+  width: 240px;
+  gap: 10px;
+}
+
+.size-confirm-text {
+  margin: 0;
+  font-family: var(--hand);
+  font-size: 16px;
+}
+
+.size-confirm-buttons {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+
+/* The colors row: used colors, a separator, then the swatches.
+   One grid holds all the squares, so they have the same size and equal spaces.
+   The columns are 32px wide, and smaller on a narrow canvas. */
+.swatches-row {
+  display: grid;
+  grid-template-columns:
+    repeat(var(--used-color-count), minmax(0, 32px))
+    2px
+    repeat(var(--swatch-count), minmax(0, 32px));
+  grid-template-rows: 32px;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 4px;
+  --used-color-count: 5;
+  --swatch-count: 10;
+}
+
+/* The groups do not make their own boxes. Their squares go directly into the grid. */
+.used-colors,
+.used-slots,
+.last-used-colors,
+#swatches,
+.swatches-row .swatch-row {
+  display: contents !important;
+}
+
+/* Each square fills its column. !important overrides the swatch inline size. */
+.swatches-row .swatch-color,
+.last-used-color,
+.used-slot {
+  grid-row: 1;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+
+/* An empty place for a used color */
+.used-slot {
+  border: 1px dashed var(--muted);
+}
+
+/* A used color, with a checkerboard below for alpha */
+.last-used-color {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: repeating-conic-gradient(#ddd 0 25%, white 0 50%) 0 0 / 10px 10px;
+}
+
+.last-used-color::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color);
+}
+
+/* A used color goes above the empty place in its column. The newest is first. */
+.used-slot:nth-child(1),
+.last-used-color:nth-child(1) {
+  grid-column: 1;
+}
+
+.used-slot:nth-child(2),
+.last-used-color:nth-child(2) {
+  grid-column: 2;
+}
+
+.used-slot:nth-child(3),
+.last-used-color:nth-child(3) {
+  grid-column: 3;
+}
+
+.used-slot:nth-child(4),
+.last-used-color:nth-child(4) {
+  grid-column: 4;
+}
+
+.used-slot:nth-child(5),
+.last-used-color:nth-child(5) {
+  grid-column: 5;
+}
+
+/* A short 2px line between the used colors and the swatches */
+.color-separator {
+  grid-row: 1;
+  grid-column: calc(var(--used-color-count) + 1);
+  width: 2px;
+  height: 22px;
+  background: var(--line);
+}
+
+/* The swatches start in the column after the separator */
+.swatches-row .swatch-color:first-child {
+  grid-column: calc(var(--used-color-count) + 2);
+}
+
+/* Key messages below the canvas */
+.status-row {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The window of the drawing canvas. It is always a square, and it has a solid line.
+   It hides the canvas parts that are outside it. */
+.canvas-stage {
+  border: 2px solid var(--line);
+  background: var(--paper);
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* The stage holds the checkerboard, the canvas, and the hover outline.
+   display: grid puts the three in the same position, one above the other. */
+#stage {
+  display: grid;
+  width: fit-content;
+  cursor: crosshair;
+  touch-action: none;
+}

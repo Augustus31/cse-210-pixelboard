@@ -1,5 +1,3 @@
-/* global URL */
-
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,8 +22,8 @@ test("Record should use TID keys", () => {
   assert.equal(schema.defs.main.key, "tid");
 });
 
-test("Required fields should include image, width and height", () => {
-  for (const field of ["image", "width", "height"]) {
+test("Required fields should include image, width, height and title", () => {
+  for (const field of ["image", "width", "height", "title"]) {
     assert.ok(record.required.includes(field));
   }
 });
@@ -43,4 +41,11 @@ test("Canvas dimensions should range from 1 to 512", () => {
     assert.equal(property.minimum, 1);
     assert.equal(property.maximum, 512);
   }
+});
+
+test("Title should be a string of 1 to 60 graphemes", () => {
+  const title = record.properties.title;
+  assert.equal(title.type, "string");
+  assert.equal(title.minLength, 1);
+  assert.equal(title.maxGraphemes, 60);
 });
