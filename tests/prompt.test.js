@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { promptForDate, PROMPTS } from '../src/prompt/prompt.js';
+import { promptForDate, PROMPTS, DEFAULT_PROMPT } from '../src/prompt/prompt.js';
+
 
 test('promptForDate: the same day gives the same prompt', () => {
   const morning = new Date('2026-12-02T01:00:00Z');
@@ -17,4 +18,8 @@ test('promptForDate: the next day gives the next prompt', () => {
 
 test('promptForDate: always gives a prompt from the list', () => {
   assert.ok(PROMPTS.includes(promptForDate(new Date())));
+});
+
+test('promptForDate: an empty list gives the default prompt', () => {
+  assert.equal(promptForDate(new Date(), []), DEFAULT_PROMPT);
 });

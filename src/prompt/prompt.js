@@ -9,6 +9,9 @@ export const PROMPTS = [
   'A rainy day',
 ];
 
+// Shown when there is no prompt to give
+export const DEFAULT_PROMPT = 'Draw anything!';
+
 /**
  * Picks the prompt for a day. Everyone gets the same prompt on the same day.
  * @param {Date} date
@@ -16,7 +19,8 @@ export const PROMPTS = [
  * @returns {string}
  */
 export function promptForDate(date, prompts = PROMPTS) {
-  const dayNumber = Math.floor(date.getTime() / 86_400_000); 
+  if (prompts.length === 0) return DEFAULT_PROMPT;
+  const dayNumber = Math.floor(date.getTime() / 86_400_000); // days since 1970 (UTC)
   return prompts[dayNumber % prompts.length];
 }
 
@@ -27,3 +31,4 @@ export function promptForDate(date, prompts = PROMPTS) {
 export async function loadPrompt() {
   return promptForDate(new Date());
 }
+

@@ -127,7 +127,7 @@
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
-      import { loadPrompt } from './src/prompt/prompt.js';
+      import { loadPrompt, DEFAULT_PROMPT } from './src/prompt/prompt.js';
 
       // Each message shows below the canvas for 5 seconds
       const statusElement = document.getElementById('status');
@@ -165,18 +165,6 @@
           finally { window.dispatchEvent(new Event('storage-signed-out')); }
         },
       });
-
-      // --- prompt ---
-
-      // The drawing prompt at the top of the page.
-      loadPrompt().then(
-        (text) => {
-          document.getElementById('prompt-text').textContent = text;
-        },
-        () => {
-          document.getElementById('prompt-text').textContent = 'Draw anything!';
-        },
-      );
 
 
       // --- colors ---
@@ -238,6 +226,18 @@
         acceptButton: document.getElementById('size-accept'),
         onApply: canvasStage.applyGridSize,
       });
+
+      // --- prompt ---
+
+      // The drawing prompt at the top of the page.
+      loadPrompt().then(
+        (text) => {
+          document.getElementById('prompt-text').textContent = text || DEFAULT_PROMPT;
+        },
+        () => {
+          document.getElementById('prompt-text').textContent = DEFAULT_PROMPT;
+        },
+      );
 
       // --- save ---
 
