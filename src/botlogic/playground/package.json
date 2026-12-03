@@ -1,0 +1,17 @@
+{
+  "name": "bluesky-test",
+  "version": "1.0.0",
+  "description": "",
+  "main": "bsky-bot.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@atproto/api": "^0.32.11",
+    "dotenv": "^18.0.10"
+  }
+}
