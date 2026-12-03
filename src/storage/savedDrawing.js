@@ -1,15 +1,41 @@
 /**
- * Remembers which PDS record the canvas belongs to, so Save updates that record
- * and does not make a copy. The record comes from the last Save, or from a gallery Load.
+ * Decides where Save writes. The canvas belongs to a PDS record after a Save or a gallery Load.
+ * Save updates that record only while the title is the same; a new title is a new drawing.
+ * The title is the name of a drawing, so a Save with the title of another saved drawing
+ * replaces that drawing (the page asks the user first).
  * @module storage/savedDrawing
  */
+import { DEFAULT_TITLE } from './pdsImageStore.js';
 
 /**
  * @typedef {Object} SavedRecord
  * @property {string} id - The record key of the drawing in the PDS
  * @property {number} size - The canvas size of the drawing, in cells
  * @property {string} did - The account that owns the record
+ * @property {string} title - The title in the record, exactly as saved
  */
+
+/**
+ * Gives the title that the store saves: a blank title becomes "Untitled", and any other
+ * title stays exactly as typed (the same rule as pdsImageStore.js).
+ * @param {string|undefined} title - The text of the title box
+ * @returns {string}
+ */
+export function saveTitle(title) {
+  if (title === undefined || title.trim() === '') return DEFAULT_TITLE;
+  return title;
+}
+
+/**
+ * Finds a saved drawing with the same title. The titles are compared exactly, as saved.
+ * @param {{id: string, title: string}[]} drawings - Newest first, from listDraftSummaries()
+ * @param {string|undefined} title - The text of the title box
+ * @returns {{id: string, title: string}|null} The newest drawing with this title, or null
+ */
+export function findSameTitle(drawings, title) {
+  const name = saveTitle(title);
+  return drawings.find((drawing) => drawing.title === name) ?? null;
+}
 
 /**
  * Makes the memory of the canvas record. It starts empty: the first Save makes a new record.
@@ -17,7 +43,7 @@
  *   remember: (record: SavedRecord) => void,
  *   forget: () => void,
  *   forgetIfId: (id: string) => boolean,
- *   idToUpdate: (canvas: {did: string, size: number}) => string|null,
+ *   idToUpdate: (canvas: {did: string, size: number, title: string}) => string|null,
  * }}
  */
 export function createSavedDrawing() {
@@ -25,8 +51,8 @@ export function createSavedDrawing() {
   let current = null;
 
   // Keep a copy, so a later change to the caller's object does not change it
-  function remember({ id, size, did }) {
-    current = { id, size, did };
+  function remember({ id, size, did, title }) {
+    current = { id, size, did, title };
   }
 
   function forget() {
@@ -40,11 +66,12 @@ export function createSavedDrawing() {
     return true;
   }
 
-  // A new canvas size is a new drawing, and another account cannot write this record,
-  // so both make a new record (null)
-  function idToUpdate({ did, size }) {
+  // A new title or a new canvas size is a new drawing, and another account cannot write
+  // this record, so each of them gives null
+  function idToUpdate({ did, size, title }) {
     if (current === null) return null;
     if (current.did !== did || current.size !== size) return null;
+    if (current.title !== saveTitle(title)) return null;
     return current.id;
   }
 

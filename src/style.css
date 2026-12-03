@@ -601,8 +601,9 @@ body {
   padding: 0 10px;
 }
 
-/* The confirm message opens below the size menu. */
-.size-picker {
+/* The confirm message opens below the size menu. The replace question opens below Save. */
+.size-picker,
+.save-picker {
   position: relative;
   flex: none;
 }

@@ -53,13 +53,23 @@
                 </div>
               </div>
             </div>
-            <button id="save-button" class="button title-button" type="button" aria-label="Save">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
-                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
-              </svg>
-              <span class="title-button-text">Save</span>
-            </button>
+            <div class="save-picker">
+              <button id="save-button" class="button title-button" type="button" aria-label="Save">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+                </svg>
+                <span class="title-button-text">Save</span>
+              </button>
+              <div id="replace-confirm" class="popover size-confirm" role="alertdialog"
+                aria-labelledby="replace-confirm-text" hidden>
+                <p id="replace-confirm-text" class="size-confirm-text"></p>
+                <div class="size-confirm-buttons">
+                  <button id="replace-cancel" class="button secondary" type="button">Cancel</button>
+                  <button id="replace-accept" class="button primary" type="button">Replace</button>
+                </div>
+              </div>
+            </div>
             <button id="save-png-button" class="button title-button" type="button" aria-label="Save PNG">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -129,6 +139,7 @@
       import { beginStep, endStep } from './src/canvas/history.js';
       import { save, savePng } from './src/canvas/save.js';
       import { connectEditorStorage } from './src/storage/editorStorage.js';
+      import { createReplaceConfirm } from './src/storage/UI/replaceConfirmUI.js';
       import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
       import { createPointerInput } from './src/canvas/UI/pointerInputUI.js';
       import { createCanvasStage } from './src/canvas/UI/canvasStageUI.js';
@@ -256,7 +267,14 @@
       // --- save ---
 
       const titleInput = document.getElementById('title-input');
-      const editorStorage = connectEditorStorage({ showStatus });
+      // Save asks below the Save button before it replaces a saved drawing with the same title
+      const replaceConfirm = createReplaceConfirm({
+        box: document.getElementById('replace-confirm'),
+        text: document.getElementById('replace-confirm-text'),
+        cancelButton: document.getElementById('replace-cancel'),
+        acceptButton: document.getElementById('replace-accept'),
+      });
+      const editorStorage = connectEditorStorage({ showStatus, askToReplace: replaceConfirm.ask });
       document.getElementById('save-button').addEventListener('click', () => {
         save({ title: titleInput.value }).catch((error) => showStatus(error.message));
       });
@@ -282,11 +300,13 @@
       }
 
       // Load in the gallery: the drawing goes on the canvas as one undo step, its name goes in
-      // the title box, and the next Save updates its record
+      // the title box, and a Save with the same title updates its record
       async function openDrawing(drawing) {
         if (replaceDrawing(drawing) == false) return false;
         titleInput.value = drawing.title;
-        (await editorStorage).rememberLoadedDrawing({ id: drawing.id, size: drawing.size });
+        (await editorStorage).rememberLoadedDrawing({
+          id: drawing.id, size: drawing.size, title: drawing.title,
+        });
         galleryRoute.showEditor();
 
         // The focused button is in the hidden gallery now. Without a focus, the
