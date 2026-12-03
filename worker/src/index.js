@@ -8,8 +8,16 @@
  * Learn more at https://developers.cloudflare.com/workers/
  */
 
+import { getTheme } from './routes.js';
+
 export default {
-	async fetch() {
-		return new Response("Hello World!");
+	async fetch(request) {
+		const { pathname } = new URL(request.url);
+
+		if (request.method === 'GET' && pathname === '/api/theme') {
+			return getTheme();
+		}
+		return Response.json({ error: 'Not found'}, { status: 404 });
+
 	},
 };
