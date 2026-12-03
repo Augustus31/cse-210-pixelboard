@@ -5,7 +5,9 @@
  */
 import { gridFit, pageCount, clampPage, pageItems } from '../galleryPages.js';
 import { createThumbnailCache } from '../thumbnailCache.js';
-import { createGalleryCard, createPlaceholderCard, setCardSelected } from './galleryCardUI.js';
+import {
+  createGalleryCard, createPlaceholderCard, setCardSelected, setCardBusy, askInCard,
+} from './galleryCardUI.js';
 
 const EMPTY_MESSAGE = 'No saved drawings yet. Draw something and press Save.';
 
@@ -25,9 +27,16 @@ function cssPixels(element, name) {
  * @param {Object} options
  * @param {() => Promise<object>} options.getStore - Gives the PDS drawing store
  * @param {() => void} options.onBackToCanvas - Shows the editor view
+ * @param {() => boolean} options.hasDrawing - True when the canvas has a drawing that Load replaces
+ * @param {(drawing: object) => Promise<boolean>} options.onOpenDrawing - Puts a loaded drawing
+ *   (`{ id, size, pixels, title }`) on the canvas and shows the editor. False when it cannot.
+ * @param {(id: string) => void} options.onDeleted - Called after a drawing is deleted from the PDS
+ * @param {(message: string) => void} options.showStatus
  * @returns {{open: () => Promise<void>, reset: () => void}}
  */
-export function createGallery(root, { getStore, onBackToCanvas }) {
+export function createGallery(root, {
+  getStore, onBackToCanvas, hasDrawing, onOpenDrawing, onDeleted, showStatus,
+}) {
   const body = root.querySelector('.gallery-body');
   const list = root.querySelector('#gallery-list');
   const message = root.querySelector('#gallery-message');
@@ -91,17 +100,98 @@ export function createGallery(root, { getStore, onBackToCanvas }) {
     }
   }
 
+  // The confirm box that is open now, or null. Only one is open at a time.
+  let openQuestion = null;
+
+  function closeQuestion() {
+    openQuestion?.cancel();
+    openQuestion = null;
+  }
+
+  async function ask(card, question) {
+    closeQuestion();
+    const thisQuestion = askInCard(card, question);
+    openQuestion = thisQuestion;
+    const isYes = await thisQuestion.answer;
+    // A newer box may be open now; keep it
+    if (openQuestion === thisQuestion) openQuestion = null;
+    return isYes;
+  }
+
+  // Loading replaces the drawing on the canvas, so ask first when there is one.
+  // Undo still brings it back, so the focus goes to Load.
+  async function loadDrawing(summary, card) {
+    if (hasDrawing()) {
+      const isYes = await ask(card, {
+        text: 'Loading replaces the drawing on the canvas.', acceptLabel: 'Load', focus: 'accept',
+      });
+      if (isYes == false) return;
+    }
+    setCardBusy(card, true);
+    showStatus(`Opening ${summary.title}…`);
+    try {
+      const store = await getStore();
+      const drawing = await store.loadDraft(summary.id);
+      if (drawing === null) {
+        showStatus('This drawing no longer exists.');
+        loadList();
+        return;
+      }
+      if (await onOpenDrawing(drawing) == false) {
+        showStatus(`Could not open ${summary.title}: the drawing cannot be read.`);
+      }
+    } catch (error) {
+      showStatus(`Could not open ${summary.title}: ${error.message}`);
+    } finally {
+      setCardBusy(card, false);
+    }
+  }
+
+  // A delete cannot be undone, so the focus goes to Cancel: a second Enter does not delete.
+  async function deleteDrawing(summary, card) {
+    const isYes = await ask(card, {
+      text: `Delete “${summary.title}” from your PDS? This cannot be undone.`,
+      acceptLabel: 'Delete',
+      focus: 'cancel',
+    });
+    if (isYes == false) return;
+    setCardBusy(card, true);
+    showStatus(`Deleting ${summary.title}…`);
+    try {
+      const store = await getStore();
+      const wasThere = await store.deleteDraft(summary.id);
+      removeDrawing(summary.id);
+      onDeleted(summary.id);
+      showStatus(wasThere ? `Deleted ${summary.title}.` : `${summary.title} was already deleted.`);
+    } catch (error) {
+      setCardBusy(card, false);
+      showStatus(`Could not delete ${summary.title}: ${error.message}`);
+    }
+  }
+
+  // Without a new list request: the PDS already said that the record is gone
+  function removeDrawing(id) {
+    drawings = drawings.filter((drawing) => drawing.id !== id);
+    if (selectedId === id) selectedId = null;
+    page = clampPage(page, drawings.length, perPage);
+    render();
+  }
+
   function renderCards() {
     const cards = pageItems(drawings, page, perPage).map((drawing) => createGalleryCard({
       drawing,
       selected: drawing.id === selectedId,
       getThumbnailUrl: thumbnails.get,
       onSelect: selectCard,
+      onLoad: loadDrawing,
+      onDelete: deleteDrawing,
     }));
     list.replaceChildren(...cards);
   }
 
   function render() {
+    // The cards are made again, so an open confirm box would answer for a card that is gone
+    closeQuestion();
     message.hidden = true;
     refreshButton.disabled = state === 'loading';
     skippedLine.hidden = state !== 'ready' || skippedCount === 0;
@@ -185,6 +275,7 @@ export function createGallery(root, { getStore, onBackToCanvas }) {
 
   /** Forgets the drawings and the PNGs, for example on log out. */
   function reset() {
+    closeQuestion();
     listRequest += 1;
     thumbnails.clear();
     drawings = [];

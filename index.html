@@ -149,6 +149,8 @@
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
       import { createGallery } from './src/gallery/UI/galleryUI.js';
       import { connectGalleryRoute } from './src/gallery/UI/galleryRouteUI.js';
+      import { replaceDrawing } from './src/canvas/replaceDrawing.js';
+      import { hasDrawing } from './src/canvas/main.js';
 
       // Each message shows for 5 seconds, below the canvas and at the bottom of the gallery,
       // so it is visible in both views
@@ -279,9 +281,33 @@
         return storage.store;
       }
 
+      // Load in the gallery: the drawing goes on the canvas as one undo step, its name goes in
+      // the title box, and the next Save updates its record
+      async function openDrawing(drawing) {
+        if (replaceDrawing(drawing) == false) return false;
+        titleInput.value = drawing.title;
+        (await editorStorage).rememberLoadedDrawing({ id: drawing.id, size: drawing.size });
+        galleryRoute.showEditor();
+
+        // The focused button is in the hidden gallery now. Without a focus, the
+        // tool shortcuts (P, E, I, F) work at once.
+        document.activeElement?.blur();
+        showStatus(`Opened ${drawing.title}.`);
+        return true;
+      }
+
+      // The canvas no longer belongs to a deleted record, so the next Save makes a new one
+      async function forgetDeletedDrawing(id) {
+        (await editorStorage)?.forgetDeletedDrawing(id);
+      }
+
       const gallery = createGallery(document.getElementById('gallery'), {
         getStore,
         onBackToCanvas: () => galleryRoute.showEditor(),
+        hasDrawing,
+        onOpenDrawing: openDrawing,
+        onDeleted: forgetDeletedDrawing,
+        showStatus,
       });
       const galleryRoute = connectGalleryRoute({
         link: document.getElementById('gallery-link'),

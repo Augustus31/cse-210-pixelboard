@@ -63,6 +63,100 @@ export function setCardSelected(card, selected) {
 }
 
 /**
+ * Makes the Load and Delete buttons of a card. Their names include the title,
+ * because every card has the same button text.
+ * @param {DrawingSummary} drawing
+ * @param {Object} actions
+ * @param {(drawing: DrawingSummary, card: HTMLElement) => void} actions.onLoad
+ * @param {(drawing: DrawingSummary, card: HTMLElement) => void} actions.onDelete
+ * @param {HTMLElement} card
+ * @returns {HTMLElement}
+ */
+function createCardActions(drawing, { onLoad, onDelete }, card) {
+  const actions = makeElement('span', 'gallery-card-actions');
+
+  const loadButton = makeElement('button', 'button primary gallery-load', 'Load');
+  loadButton.type = 'button';
+  loadButton.setAttribute('aria-label', `Load ${drawing.title}`);
+  // The editor offers 4 sizes only, so a drawing of another size cannot be loaded
+  loadButton.disabled = isEditorGridSize(drawing.size) == false;
+  loadButton.addEventListener('click', () => onLoad(drawing, card));
+
+  const deleteButton = makeElement('button', 'button gallery-delete', 'Delete');
+  deleteButton.type = 'button';
+  deleteButton.setAttribute('aria-label', `Delete ${drawing.title}`);
+  deleteButton.addEventListener('click', () => onDelete(drawing, card));
+
+  actions.append(loadButton, deleteButton);
+  return actions;
+}
+
+/**
+ * Turns the Load and Delete buttons of a card on or off, for example while a delete runs.
+ * Load stays off for a size that the editor does not offer.
+ * @param {HTMLElement} card - From createGalleryCard()
+ * @param {boolean} busy
+ */
+export function setCardBusy(card, busy) {
+  const loadButton = card.querySelector('.gallery-load');
+  loadButton.disabled = busy || card.dataset.unsupported === 'true';
+  card.querySelector('.gallery-delete').disabled = busy;
+}
+
+// Each confirm box gets its own id, for aria-labelledby
+let confirmCount = 0;
+
+/**
+ * Asks a yes/no question in a box that covers the card. The box is inside the card,
+ * so the edge of the gallery area never cuts it. A browser confirm() dialog is not used,
+ * because it can take the next click (the same reason as the size menu confirm).
+ * Esc or Cancel answers no.
+ * @param {HTMLElement} card - From createGalleryCard()
+ * @param {Object} question
+ * @param {string} question.text - For example 'Delete "Cat" from your PDS? This cannot be undone.'
+ * @param {string} question.acceptLabel - The text of the yes button, for example 'Delete'
+ * @param {'accept'|'cancel'} question.focus - The button that gets the focus
+ * @returns {{answer: Promise<boolean>, cancel: () => void}} `cancel()` closes the box with no
+ */
+export function askInCard(card, { text, acceptLabel, focus }) {
+  confirmCount += 1;
+  const box = makeElement('div', 'gallery-confirm');
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-labelledby', `gallery-confirm-text-${confirmCount}`);
+
+  const question = makeElement('p', 'gallery-confirm-text', text);
+  question.id = `gallery-confirm-text-${confirmCount}`;
+  const cancelButton = makeElement('button', 'button secondary', 'Cancel');
+  cancelButton.type = 'button';
+  const acceptButton = makeElement('button', 'button primary', acceptLabel);
+  acceptButton.type = 'button';
+  const buttons = makeElement('span', 'gallery-confirm-buttons');
+  buttons.append(cancelButton, acceptButton);
+  box.append(question, buttons);
+
+  let finish;
+  const answer = new Promise((resolve) => { finish = resolve; });
+  function close(isYes) {
+    if (box.isConnected == false) return;
+    box.remove();
+    finish(isYes);
+  }
+
+  cancelButton.addEventListener('click', () => close(false));
+  acceptButton.addEventListener('click', () => close(true));
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close(false);
+  });
+
+  card.append(box);
+  if (focus === 'accept') acceptButton.focus();
+  else cancelButton.focus();
+
+  // A box that is closed from outside answers no
+  return { answer, cancel: () => { box.remove(); finish(false); } };
+}
+
+/**
  * Makes the card of one drawing. A click anywhere on the card selects it.
  * The main part is a button, so keyboard users select a card with Enter or Space.
  * @param {Object} options
@@ -70,9 +164,13 @@ export function setCardSelected(card, selected) {
  * @param {boolean} options.selected
  * @param {(imageCid: string) => Promise<string>} options.getThumbnailUrl
  * @param {(id: string) => void} options.onSelect
+ * @param {(drawing: DrawingSummary, card: HTMLElement) => void} options.onLoad
+ * @param {(drawing: DrawingSummary, card: HTMLElement) => void} options.onDelete
  * @returns {HTMLLIElement}
  */
-export function createGalleryCard({ drawing, selected, getThumbnailUrl, onSelect }) {
+export function createGalleryCard({
+  drawing, selected, getThumbnailUrl, onSelect, onLoad, onDelete,
+}) {
   const card = makeElement('li', 'gallery-card');
   card.dataset.id = drawing.id;
 
@@ -86,12 +184,14 @@ export function createGalleryCard({ drawing, selected, getThumbnailUrl, onSelect
   const details = makeElement('span', 'gallery-card-details', formatDrawingDetails(drawing));
   main.append(thumbnail, title, details);
 
-  // The editor offers 4 sizes only, so a drawing of another size cannot be loaded
-  if (isEditorGridSize(drawing.size) == false) {
-    main.append(makeElement('span', 'gallery-card-note', 'Unsupported size'));
+  const isSupported = isEditorGridSize(drawing.size);
+  card.dataset.unsupported = String(isSupported == false);
+  // The note is a label on the thumbnail, so all cards keep the same height
+  if (isSupported == false) {
+    thumbnail.append(makeElement('span', 'gallery-card-note', 'Unsupported size'));
   }
 
-  card.append(main);
+  card.append(main, createCardActions(drawing, { onLoad, onDelete }, card));
   card.addEventListener('click', () => onSelect(drawing.id));
   setCardSelected(card, selected);
   showThumbnail(thumbnail, drawing, getThumbnailUrl);
