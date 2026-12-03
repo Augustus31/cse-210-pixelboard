@@ -8,16 +8,17 @@ import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js'
  * @typedef {Object} EditorStorage
  * @property {object} store - The PDS drawing store; the gallery lists, opens, and deletes with it
  * @property {(drawing: {id: string, size: number, title: string}) => void} rememberLoadedDrawing -
- *   After a gallery Load: a Save with the same title updates this record and does not make a copy
+ *   After a gallery Load: a Save with the same title replaces this record (after the question)
+ *   and does not make a copy
  * @property {(id: string) => void} forgetDeletedDrawing -
  *   After a gallery Delete: if the canvas belonged to this record, the next Save makes a new one
  */
 
 /**
  * Connects the existing Save button to the signed-in user's PDS.
- * Save updates the record of the canvas (from the last Save or a gallery Load) while the
- * title is the same. Otherwise, a saved drawing with the same title is replaced after the
- * user says yes, and a new title makes a new record.
+ * A new title makes a new record. A saved drawing with the same title is replaced only after
+ * the user says yes; the record of the canvas (from the last Save or a gallery Load) is
+ * replaced first when several drawings have the title.
  * @param {object} options - Page callbacks.
  * @param {Function} options.showStatus - Shows saving progress and readable errors.
  * @param {(title: string) => Promise<boolean>} options.askToReplace - Asks if Save may replace
@@ -36,14 +37,13 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
     });
     const saved = createSavedDrawing();
 
-    // Gives the record that Save writes: an id to update, null for a new record,
+    // Gives the record that Save writes: an id to replace, null for a new record,
     // or false when the user does not want to replace the drawing with the same title.
-    // The list is read only when the canvas is not the remembered drawing.
+    // A replace cannot be undone, so Save always asks first, also after a Load (user decision).
     async function recordToWrite(did, drawing) {
-      const ownId = saved.idToUpdate({ did, size: drawing.size, title: drawing.title });
-      if (ownId !== null) return ownId;
+      const canvasId = saved.idToUpdate({ did, size: drawing.size, title: drawing.title });
       const { drawings } = await store.listDraftSummaries();
-      const sameTitle = findSameTitle(drawings, drawing.title);
+      const sameTitle = findSameTitle(drawings, drawing.title, canvasId);
       if (sameTitle === null) return null;
       if (await askToReplace(saveTitle(drawing.title)) == false) return false;
       return sameTitle.id;
@@ -68,7 +68,7 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
         saved.remember({ id: result.id, size: result.size, did, title: result.title });
         const savedName = `“${result.title}”`;
         showStatus(id !== null
-          ? `Updated ${savedName} in your PDS.` : `Saved ${savedName} as a new drawing.`);
+          ? `Replaced ${savedName} in your PDS.` : `Saved ${savedName} as a new drawing.`);
         return true;
       } catch (error) {
         showStatus(error.message);

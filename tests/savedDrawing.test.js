@@ -109,4 +109,14 @@ describe('findSameTitle', () => {
   test('a blank title is compared as Untitled', () => {
     assert.equal(findSameTitle([{ id: 'u', title: 'Untitled' }], '  ').id, 'u');
   });
+
+  // Several drawings can have the same title: Replace must update the one on the canvas
+  test('prefers the drawing of the canvas when it has the same title', () => {
+    assert.equal(findSameTitle(drawings, 'Cat', 'old').id, 'old');
+  });
+
+  test('a preferred drawing with another title is not used', () => {
+    assert.equal(findSameTitle(drawings, 'Cat', 'dog').id, 'new');
+    assert.equal(findSameTitle(drawings, 'Bird', 'dog'), null);
+  });
 });

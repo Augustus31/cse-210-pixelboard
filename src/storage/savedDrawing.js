@@ -1,8 +1,8 @@
 /**
- * Decides where Save writes. The canvas belongs to a PDS record after a Save or a gallery Load.
- * Save updates that record only while the title is the same; a new title is a new drawing.
- * The title is the name of a drawing, so a Save with the title of another saved drawing
- * replaces that drawing (the page asks the user first).
+ * Decides where Save writes. The title is the name of a drawing: a new title makes a new
+ * drawing, and a Save with the title of a saved drawing replaces it after the user says yes
+ * (the page always asks). The canvas belongs to a PDS record after a Save or a gallery Load;
+ * when several saved drawings have the title, Save replaces that record.
  * @module storage/savedDrawing
  */
 import { DEFAULT_TITLE } from './pdsImageStore.js';
@@ -27,14 +27,18 @@ export function saveTitle(title) {
 }
 
 /**
- * Finds a saved drawing with the same title. The titles are compared exactly, as saved.
+ * Finds the saved drawing that a Save with this title replaces. The titles are compared
+ * exactly, as saved. When several drawings have the title, the drawing of the canvas
+ * (`preferredId`) is used, else the newest.
  * @param {{id: string, title: string}[]} drawings - Newest first, from listDraftSummaries()
  * @param {string|undefined} title - The text of the title box
- * @returns {{id: string, title: string}|null} The newest drawing with this title, or null
+ * @param {string|null} [preferredId] - The record of the canvas, from idToUpdate()
+ * @returns {{id: string, title: string}|null} The drawing to replace, or null
  */
-export function findSameTitle(drawings, title) {
+export function findSameTitle(drawings, title, preferredId = null) {
   const name = saveTitle(title);
-  return drawings.find((drawing) => drawing.title === name) ?? null;
+  const sameTitle = drawings.filter((drawing) => drawing.title === name);
+  return sameTitle.find((drawing) => drawing.id === preferredId) ?? sameTitle[0] ?? null;
 }
 
 /**
