@@ -13,6 +13,81 @@ npm run dev
 
 Open the local URL printed in the terminal. To create a production build, run `npm run build`; `npm run preview` serves that build locally. Run `npm test` to run the unit tests in `tests/`.
 
+## Worker and local database
+
+From the repository root, build the frontend, then run Wrangler from `worker/`:
+
+```sh
+npm ci
+npm run build
+cd worker
+npx --yes npm@11.19.1 ci
+npx wrangler d1 migrations apply DB --local
+npm run dev
+```
+
+The Worker serves the app at `http://localhost:8787`. To check the database from another
+terminal in `worker/`, run:
+
+```sh
+npx wrangler d1 execute DB --local --command "SELECT COUNT(*) AS count FROM submissions;"
+```
+
+A fresh database returns `count: 0`. The `submissions` table stores the theme, UTC round
+date, player's DID, and board AT URI. The board record and image live on the player's PDS.
+The `pairings` table links two submissions and tracks when they were paired, whether voting
+is done, and the winner once selected. The `userstats` table stores wins and losses by DID.
+Local D1 state is stored in the ignored `worker/.wrangler/` directory.
+
+Before pushing a configuration that deploys to Cloudflare, run `npx wrangler login` and
+`npx wrangler d1 create pixelboard-db` from `worker/`. Replace the local placeholder ID
+in `worker/wrangler.jsonc` with the returned ID, then run
+`npx wrangler d1 migrations apply DB --remote` before deploying.
+
+For database-backed PR previews, create a separate `pixelboard-preview-db` database and
+bind it as `DB` under `previews.d1_databases`. Copy that preview binding to the top-level
+`d1_databases` array in `worker/wrangler.preview-migrations.jsonc` and apply the same
+migrations from `worker/`:
+
+```sh
+npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc
+```
+
+See Cloudflare's [preview database setup](https://developers.cloudflare.com/workers/previews/resources/#d1-migrations).
+
+### Database schema
+
+This is the schema after applying the [D1 migrations](worker/migrations/).
+
+```sql
+CREATE TABLE submissions (
+  id INTEGER PRIMARY KEY,
+  theme TEXT NOT NULL,
+  theme_date TEXT NOT NULL,
+  user_did TEXT NOT NULL,
+  board_uri TEXT NOT NULL,
+  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (theme_date, board_uri)
+) STRICT;
+
+CREATE TABLE pairings (
+  id INTEGER PRIMARY KEY,
+  submission_one_id INTEGER NOT NULL REFERENCES submissions (id),
+  submission_two_id INTEGER NOT NULL REFERENCES submissions (id),
+  paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
+  winner_submission_id INTEGER REFERENCES submissions (id),
+  CHECK (submission_one_id <> submission_two_id),
+  CHECK (winner_submission_id IN (submission_one_id, submission_two_id))
+) STRICT;
+
+CREATE TABLE userstats (
+  user_did TEXT NOT NULL PRIMARY KEY,
+  wins INTEGER NOT NULL DEFAULT 0 CHECK (wins >= 0),
+  losses INTEGER NOT NULL DEFAULT 0 CHECK (losses >= 0)
+) STRICT;
+```
+
 ## Drawing
 
 - Click or drag to draw; touch and pen also work.
