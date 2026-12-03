@@ -1,9 +1,7 @@
 # Save / Load
 
 The current page connects its existing Save button to the signed-in user's PDS.
-This update does not add a drafts column, gallery, title display, or load controls.
-The existing canvas size menu, drawing tools, OAuth implementation, and Save PNG
-behavior are retained.
+The gallery (`src/gallery/`) uses the same store to list, open, and delete drawings.
 
 ## Page integration
 
@@ -11,10 +9,12 @@ behavior are retained.
 Save entry point in `src/canvas/save.js`. The button shows progress and readable
 success, failure, and signed-out messages. Repeated clicks cannot overlap saves.
 
-The first save creates a record. Later saves update the same record while the page
-stays open. Starting a different canvas size creates a new record. A refresh starts
-a new editing session; reopening saved work belongs to the future gallery flow.
-There is no four-draft limit and no local storage or simulated-login fallback.
+The title is the name of a drawing. A Save with a new title creates a record. If a
+saved drawing already has the title, the page asks first (`UI/replaceConfirmUI.js`),
+and Replace updates that record. `savedDrawing.js` remembers the record of the canvas
+(after a Save or a gallery Load), so Replace updates that one when several drawings
+have the title. There is no four-draft limit and no local storage or simulated-login
+fallback.
 
 The drawing name from the title box is saved in the record's required `title`
 field on every save and update, exactly as typed. A blank or whitespace-only name
@@ -22,7 +22,9 @@ is saved as `Untitled`. The name is also still used for PNG download filenames.
 
 ## Modules
 
-- `editorStorage.js`: connects Save to OAuth and PDS, retaining the current record for updates.
+- `editorStorage.js`: connects Save to OAuth and PDS, and gives the gallery the store.
+- `savedDrawing.js`: decides if Save makes a new record or replaces one with the same title.
+- `UI/replaceConfirmUI.js`: the question below Save before a replace.
 - `editorDrawing.js`: copies current pixels and dimensions without changing the grid.
 - `pdsImageStore.js`: provides PDS save, load, update, list, and delete operations.
 - `oauthAgent.js`: adapts `authFetch` and synchronous `currentDid` to PDS requests.
@@ -53,8 +55,11 @@ This example is for a module in `src/`. The legacy method names `saveDraft`,
 `loadDraft`, `listDrafts`, `updateDraft`, and `deleteDraft` remain available for
 callers; they no longer imply a separate drafts UI or a four-record limit.
 Results contain `{ id, size, pixels, title, savedAt, uri, cid }`. Saving does not submit
-work to a game or post it on Bluesky. A later gallery can use the read/list/update
-methods without adding that UI to this change.
+work to a game or post it on Bluesky.
+
+For the gallery, `listDraftSummaries()` reads only the records (no PNG) and gives
+`{ drawings, skippedCount }`, newest first; a damaged record is skipped and counted.
+`loadDraftImage(imageCid)` reads one PNG as a `Blob` for a thumbnail.
 
 ## Format and validation
 

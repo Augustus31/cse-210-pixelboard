@@ -1,6 +1,6 @@
 # Pixelboard
 
-A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a **32 × 32**, **64 × 64**, **128 × 128**, or **256 × 256** pixel canvas, pick a color, and start drawing. No account or backend is required to draw. The **Log in** button logs you in with a Bluesky account.
+A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a **32 × 32**, **64 × 64**, **128 × 128**, or **256 × 256** pixel canvas, pick a color, and start drawing. No account or backend is required to draw. The **Log in** button logs you in with a Bluesky account, so you can save drawings and open them again in the **Gallery**.
 
 ## Get started
 
@@ -31,10 +31,19 @@ Open the local URL printed in the terminal. To create a production build, run `n
 - **Swatches**: ready-made colors below the canvas.
 - The row next to the swatches shows the last 5 colors you drew with.
 
+## Saving and the gallery
+
+You must log in to save. **Save** stores the drawing in your PDS (your Bluesky data server) under its name.
+
+- A new name saves a new drawing. If a saved drawing already has the name, the page asks before it replaces it.
+- The **Gallery** link in the header (shown after login) opens your saved drawings, newest first. Each card shows a small picture, the name, the size, and the save date.
+- Click a card to select it. **Load** puts the drawing on the canvas (**Undo** brings the old drawing back). **Delete** removes it from your PDS after a confirmation.
+- **Previous** and **Next** move between pages. **Refresh** reads your PDS again.
+- Only drawings of the 4 canvas sizes can be loaded. Other sizes show **Unsupported size** and can only be deleted.
+
 ## Not done yet
 
-- **Save** has no function yet. Its code goes in `save()` in `src/canvas/save.js`.
-- The drawing is not saved in the browser, so a page reload loses it.
+- The drawing is not saved in the browser, so a page reload loses work that you did not save.
 - The drafts code is archived in `archive/drafts/`. It is not connected to the page.
 
 ## Login
@@ -59,6 +68,8 @@ The **Log in** button is at the top right of the page. It uses the AT Protocol O
 - Drawing: everything is in `src/canvas/`. `main.js` holds the color grid. `tools/` has the tools and the tool state, `UI/` builds the controls, and `history.js`, `zoom.js`, `stroke.js`, and `save.js` hold the logic.
 - Colors: everything is in `src/color/`. `main.js` holds the current color and is the only file the rest of the app imports. `UI/` builds the color wheel (iro.js), the swatches, the hex input, and the last used colors.
 - Drafts (archived, not connected): `archive/drafts/drafts.js` is the drafts API (`saveDraft`, `listDrafts`, `loadDraft`, `deleteDraft`). It uses local storage. `draftsColumn.js`, `dialogs.js`, `draftDisplay.js`, and `unsaved.js` in the same folder build the drafts column. Its tests are in `archive/drafts/tests/`.
+- Saving: `src/storage/` stores drawings in the PDS. See `src/storage/README.md`.
+- Gallery: everything is in `src/gallery/`. `galleryPages.js` finds how many cards fit on a page, `route.js` chooses the view from the `#gallery` URL hash, `thumbnailCache.js` keeps the pictures, and `UI/` builds the gallery view, the cards, and the header link.
 - Login: everything is in `src/Oauth/`. `main.js` is the main script of the folder and the only file the rest of the app imports. `oauthClient.js` is the real OAuth session. `clientId.js` makes the OAuth client id. `account.js` cleans and checks the handle and makes the name label. `UI/accountMenuUI.js` builds the account area in the header.
 
 Unit tests are in `tests/`. Vite provides development serving and production builds. The only runtime dependency is `@jaames/iro` (the color wheel).
