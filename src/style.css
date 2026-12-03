@@ -749,3 +749,39 @@ body {
   cursor: crosshair;
   touch-action: none;
 }
+
+/* The drawing prompt below the header*/
+.drawing-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: var(--prompt-height);
+  margin: 0;
+  padding: 0 28px;
+  border-bottom: 2px solid var(--line);
+  background: repeating-linear-gradient(-45deg, white 0 10px, var(--paper) 10px 20px);
+}
+
+/* The fixed label, written by hand */
+.prompt-label {
+  padding: 0 4px;
+  font-family: var(--hand);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(transparent 55%, #ffe066 55% 95%, transparent 95%);
+}
+
+/* The prompt changes each day, so it looks like a sticky note put on the bar */
+.prompt-text {
+  padding: 3px 12px;
+  border: 2px solid var(--line);
+  background: #a5d8ff;
+  box-shadow: 2px 2px 0 var(--line);
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-2deg);
+}
