@@ -1,6 +1,8 @@
 const COLLECTION = 'cloud.pixelboard.imageBoard';
 const MAX_SIZE = 512;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+export const MAX_TITLE_GRAPHEMES = 60;
+const MAX_TITLE_BYTES = 600;
 
 /**
  * Checks that the agent is authenticated via OAuth.
@@ -22,6 +24,29 @@ function validateBoard(pixels, size) {
   if (!Array.isArray(pixels) || pixels.length !== size * size
     || !pixels.every((color) => typeof color === 'string' && HEX_COLOR.test(color))) {
     throw new Error(`Board pixels must contain exactly ${size * size} colors in #rrggbb format.`);
+  }
+}
+
+/**
+ * Checks a drawing title against the Lexicon: a non-empty string of at most
+ * 60 graphemes and 600 UTF-8 bytes. The title is not trimmed or changed.
+ * @param {string} title
+ * @returns {boolean} Whether the title is valid.
+ */
+export function isValidTitle(title) {
+  if (typeof title !== 'string' || title.length === 0) return false;
+  if (new TextEncoder().encode(title).length > MAX_TITLE_BYTES) return false;
+  const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(title)];
+  return graphemes.length <= MAX_TITLE_GRAPHEMES;
+}
+
+/**
+ * Throws when the title does not satisfy the Lexicon.
+ * @param {string} title
+ */
+export function validateTitle(title) {
+  if (!isValidTitle(title)) {
+    throw new Error(`Drawing title must be 1 to ${MAX_TITLE_GRAPHEMES} characters.`);
   }
 }
 
@@ -75,11 +100,13 @@ function pixelsToPng(pixels, size) {
  * @param {object} agent
  * @param {string[]} pixels
  * @param {number} size Width and height of the square board
+ * @param {string} title Name of the drawing
  * @returns {Promise<{uri: string, cid: string}>} Created record identifiers
  */
-export async function saveBoard(agent, pixels, size) {
+export async function saveBoard(agent, pixels, size, title) {
   const repo = assertAuthenticated(agent);
   validateBoard(pixels, size);
+  validateTitle(title);
 
   const png = await pixelsToPng(pixels, size);
   const uploaded = await agent.uploadBlob(png);
@@ -89,7 +116,7 @@ export async function saveBoard(agent, pixels, size) {
   const created = await agent.com.atproto.repo.createRecord({
     repo,
     collection: COLLECTION,
-    record: { image, width: size, height: size },
+    record: { image, width: size, height: size, title },
   });
   if (!created?.data?.uri || !created?.data?.cid) {
     throw new Error('The PDS did not return identifiers for the created pixel board.');
@@ -104,11 +131,13 @@ export async function saveBoard(agent, pixels, size) {
  * @param {string[]} pixels
  * @param {number} size Width and height of the square board
  * @param {string} rkey Record key of the board to update
+ * @param {string} title Name of the drawing
  * @returns {Promise<{uri: string, cid: string}>} Updated record identifiers
  */
-export async function updateBoard(agent, pixels, size, rkey) {
+export async function updateBoard(agent, pixels, size, rkey, title) {
   const repo = assertAuthenticated(agent);
   validateBoard(pixels, size);
+  validateTitle(title);
   if (typeof rkey !== 'string' || rkey.length === 0) {
     throw new Error('A pixel board record key is required.');
   }
@@ -122,7 +151,7 @@ export async function updateBoard(agent, pixels, size, rkey) {
     repo,
     collection: COLLECTION,
     rkey,
-    record: { image, width: size, height: size },
+    record: { image, width: size, height: size, title },
   });
   if (!updated?.data?.uri || !updated?.data?.cid) {
     throw new Error('The PDS did not return identifiers for the updated pixel board.');
