@@ -758,6 +758,7 @@ body {
 
 /* The drawing prompt below the header*/
 .drawing-prompt {
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -771,6 +772,8 @@ body {
 
 /* The fixed label, written by hand */
 .prompt-label {
+  flex: none;
+  white-space: nowrap;
   padding: 0 4px;
   font-family: var(--hand);
   font-size: 1.35rem;
@@ -781,6 +784,11 @@ body {
 
 /* The prompt changes each day, so it looks like a sticky note put on the bar */
 .prompt-text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 3px 12px;
   border: 2px solid var(--line);
   background: #a5d8ff;

@@ -228,14 +228,19 @@
       });
 
       // --- prompt ---
-
+      // A long prompt is cut with "…", so the title shows the full text on hover
+      function showPrompt(text) {
+        const promptElement = document.getElementById('prompt-text');
+        promptElement.textContent = text;
+        promptElement.title = text;
+      }
       // The drawing prompt at the top of the page.
       loadPrompt().then(
         (text) => {
-          document.getElementById('prompt-text').textContent = text || DEFAULT_PROMPT;
+          showPrompt(text || DEFAULT_PROMPT);
         },
         () => {
-          document.getElementById('prompt-text').textContent = DEFAULT_PROMPT;
+          showPrompt(DEFAULT_PROMPT);
         },
       );
 
