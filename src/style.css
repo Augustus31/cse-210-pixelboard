@@ -19,12 +19,18 @@
   /* The frame size, in CSS pixels. At a browser zoom of 100%, it does not change
      with the window size. On a smaller window, the page scrolls. */
   --frame-width: 1100px;
-  --frame-height: 800px;
+  /* The height of the drawing prompt bar below the header */
+  --prompt-height: 48px;
+  /* The prompt bar adds its height to the frame, so the canvas keeps its size */
+  --frame-height: calc(800px + var(--prompt-height));
+
+  
   /* The room for the canvas square: the frame height less the other parts.
      244px is the height of all the other parts: the frame line (2 x 2px), the header (70px),
      the page padding (24px + 12px), the title row (40px), the swatches row (32px),
-     the status row (20px), and the row gaps (3 x 14px). */
-  --canvas-room: calc(var(--frame-height) - 244px);
+     the status row (20px), and the row gaps (3 x 14px). The prompt bar is not one of them,
+     because it has its own room in the frame height.*/
+  --canvas-room: calc(var(--frame-height) - 244px - var(--prompt-height));
   /* The number of cells on the side of the largest grid size (256 x 256).
      The canvas size is a multiple of this number, so each grid size in the size menu
      gets a whole number of screen pixels for each cell, and the canvas size does not change
@@ -83,9 +89,9 @@ body {
   margin: auto;
   background: white;
   border: 2px solid var(--line);
-  /* Two rows: the header, then the page body that takes the remaining height */
+  /* Three rows: the header, the drawing prompt, then the page body that takes the remaining height */
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 /* The bar at the top of the frame: the name at the left, the links at the right. */
@@ -994,4 +1000,48 @@ body {
 
 .gallery-confirm-buttons .button {
   padding: 4px 8px;
+}
+
+/* The drawing prompt below the header*/
+.drawing-prompt {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: var(--prompt-height);
+  margin: 0;
+  padding: 0 28px;
+  border-bottom: 2px solid var(--line);
+  background: repeating-linear-gradient(-45deg, white 0 10px, var(--paper) 10px 20px);
+}
+
+/* The fixed label, written by hand */
+.prompt-label {
+  flex: none;
+  white-space: nowrap;
+  padding: 0 4px;
+  font-family: var(--hand);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(transparent 55%, #ffe066 55% 95%, transparent 95%);
+}
+
+/* The prompt changes each day, so it looks like a sticky note put on the bar */
+.prompt-text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 3px 12px;
+  border: 2px solid var(--line);
+  background: #a5d8ff;
+  box-shadow: 2px 2px 0 var(--line);
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-2deg);
 }
