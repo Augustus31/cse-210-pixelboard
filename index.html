@@ -31,6 +31,10 @@
           </div>
         </nav>
       </header>
+      <p id="drawing-prompt" class="drawing-prompt" aria-live="polite">
+        <span class="prompt-label">Today's prompt: </span>
+        <strong id="prompt-text" class="prompt-text">…</strong>
+      </p>
       <main class="page-body">
         <section class="editor" aria-label="Drawing workspace">
           <div class="title-row">
@@ -123,6 +127,7 @@
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
+      import { loadPrompt } from './src/prompt/prompt.js';
 
       // Each message shows below the canvas for 5 seconds
       const statusElement = document.getElementById('status');
@@ -160,6 +165,7 @@
           finally { window.dispatchEvent(new Event('storage-signed-out')); }
         },
       });
+
 
       // --- colors ---
 
@@ -220,6 +226,20 @@
         acceptButton: document.getElementById('size-accept'),
         onApply: canvasStage.applyGridSize,
       });
+
+      // --- prompt ---
+      // A long prompt is cut with "…", so the title shows the full text on hover
+      function showPrompt(text) {
+        const promptElement = document.getElementById('prompt-text');
+        promptElement.textContent = text;
+        promptElement.title = text;
+      }
+      // The drawing prompt at the top of the page.
+      loadPrompt().then(
+        (text) => {
+          showPrompt(text || DEFAULT_PROMPT);
+        }
+      );
 
       // --- save ---
 
