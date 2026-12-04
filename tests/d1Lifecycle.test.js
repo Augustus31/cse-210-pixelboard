@@ -50,7 +50,8 @@ test('local D1 records a match and clears all game tables', { skip }, (t) => {
         (2, 'Space', '2026-12-03', 'did:example:bob',
          'at://did:example:bob/cloud.pixelboard.imageBoard/board-b');
 
-      INSERT INTO pairings (id, submission_one_id, submission_two_id) VALUES (1, 1, 2);
+      INSERT INTO pairings (id, submission_one_id, submission_two_id, post)
+      VALUES (1, 1, 2, 'at://did:example:pixelboard/app.bsky.feed.post/match-1');
       UPDATE pairings SET done = 1, winner_submission_id = 1 WHERE id = 1;
 
       INSERT INTO userstats (user_did) SELECT user_did FROM submissions;
@@ -78,6 +79,7 @@ test('local D1 records a match and clears all game tables', { skip }, (t) => {
     assert.deepEqual([pairing.submission_one_id, pairing.submission_two_id], [1, 2]);
     assert.equal(pairing.done, 1);
     assert.equal(pairing.winner_submission_id, 1);
+    assert.equal(pairing.post, 'at://did:example:pixelboard/app.bsky.feed.post/match-1');
     assert.deepEqual(userstats, [
       { user_did: 'did:example:alice', wins: 1, losses: 0 },
       { user_did: 'did:example:bob', wins: 0, losses: 0 },

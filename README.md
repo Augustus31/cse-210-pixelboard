@@ -35,8 +35,9 @@ npx wrangler d1 execute DB --local --command "SELECT COUNT(*) AS count FROM subm
 
 A fresh database returns `count: 0`. The `submissions` table stores the theme, UTC round
 date, player's DID, and board AT URI. The board record and image live on the player's PDS.
-The `pairings` table links two submissions and tracks when they were paired, whether voting
-is done, and the winner once selected. The `userstats` table stores wins and losses by DID.
+The `pairings` table links two submissions and tracks when they were paired, the Bluesky
+post URI, whether voting is done, and the winner once selected. The `userstats` table stores
+wins and losses by DID.
 Local D1 state is stored in the ignored `worker/.wrangler/` directory.
 
 Before pushing a configuration that deploys to Cloudflare, run `npx wrangler login` and
@@ -77,6 +78,7 @@ CREATE TABLE pairings (
   paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
   winner_submission_id INTEGER REFERENCES submissions (id),
+  post TEXT,
   CHECK (submission_one_id <> submission_two_id),
   CHECK (winner_submission_id IN (submission_one_id, submission_two_id))
 ) STRICT;
