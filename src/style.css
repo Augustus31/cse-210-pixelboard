@@ -811,7 +811,9 @@ body {
   overflow: hidden;
 }
 
-/* galleryUI.js sets --columns from the measured area */
+/* galleryUI.js sets --columns from the measured area. --card-gap is the smallest gap;
+   space-between spreads the columns over the full width, so the first card lines up with
+   the title and the last column with "Back to canvas". */
 .gallery-list {
   margin: 0;
   padding: 0;
@@ -820,6 +822,7 @@ body {
   grid-template-columns: repeat(var(--columns, 1), var(--card-width));
   grid-auto-rows: var(--card-height);
   gap: var(--card-gap);
+  justify-content: space-between;
 }
 
 /* One drawing: a white box with a dark line, as the other boxes of the page */
