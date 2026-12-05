@@ -1,3 +1,7 @@
+/**
+ * Connects the editor's Save button and the gallery to the drawing store in the user's PDS.
+ * @module storage/editorStorage
+ */
 import { readEditorDrawing } from './editorDrawing.js';
 import { createPdsImageStore } from './pdsImageStore.js';
 import { setSaveHandler } from '../canvas/save.js';

@@ -1,9 +1,10 @@
 /**
  * Page math for the gallery: how many cards fit in the gallery area, and which
- * drawings are on which page. No DOM, so the unit tests run in Node.
- * Pages are counted from 1.
+ * drawings are on which page.
  * @module gallery/galleryPages
  */
+
+// No DOM here, so the unit tests run in Node. Pages are counted from 1.
 
 /**
  * Counts the cards of one size that fit next to each other in a length, with a gap between them.

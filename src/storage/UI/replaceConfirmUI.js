@@ -1,6 +1,5 @@
 /**
- * The question below the Save button when the PDS already has a drawing with the same title:
- * Save replaces that drawing, so the user decides first.
+ * Shows the yes/no question below the Save button before Save replaces a saved drawing.
  * @module storage/UI/replaceConfirmUI
  */
 

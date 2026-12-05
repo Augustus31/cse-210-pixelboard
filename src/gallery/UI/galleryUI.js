@@ -1,6 +1,5 @@
 /**
- * The gallery view: the saved drawings of the logged-in user as cards, page by page.
- * It reads the list of records first (fast), then only the PNGs of the cards on the page.
+ * The gallery view: shows the saved drawings of the logged-in user as cards, page by page.
  * @module gallery/UI/galleryUI
  */
 import { gridFit, pageCount, clampPage, pageItems } from '../galleryPages.js';

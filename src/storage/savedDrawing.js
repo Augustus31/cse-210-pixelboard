@@ -1,8 +1,5 @@
 /**
- * Decides where Save writes. The title is the name of a drawing: a new title makes a new
- * drawing, and a Save with the title of a saved drawing replaces it after the user says yes
- * (the page always asks). The canvas belongs to a PDS record after a Save or a gallery Load;
- * when several saved drawings have the title, Save replaces that record.
+ * Finds which PDS record a Save writes to: a new record, or a saved drawing with the same title.
  * @module storage/savedDrawing
  */
 import { DEFAULT_TITLE } from './pdsImageStore.js';
@@ -42,7 +39,8 @@ export function findSameTitle(drawings, title, preferredId = null) {
 }
 
 /**
- * Makes the memory of the canvas record. It starts empty: the first Save makes a new record.
+ * Makes the memory of the canvas record: the PDS record that the canvas came from, after a
+ * Save or a gallery Load. It starts empty: the first Save makes a new record.
  * @returns {{
  *   remember: (record: SavedRecord) => void,
  *   forget: () => void,

@@ -1,10 +1,10 @@
 /**
- * The page has two views in the same frame: the editor and the gallery.
- * The URL hash chooses the view, so the browser Back button goes from the gallery
- * back to the editor, and the page does not reload.
+ * Chooses which view of the page to show, the editor or the gallery, from the URL hash.
  * @module gallery/route
  */
 
+// The view is in the URL hash, so the browser Back button goes from the gallery
+// back to the editor, and the page does not reload
 export const GALLERY_HASH = '#gallery';
 
 /**

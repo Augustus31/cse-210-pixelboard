@@ -1,9 +1,9 @@
 /**
- * Keeps the PNGs that the gallery has read, as object URLs for <img>. A page that the user
- * saw before shows at once, and each PNG is read from the PDS one time only.
- * A CID always names the same picture, so a kept PNG is never old.
+ * Keeps the gallery's thumbnail PNGs in memory, so each PNG is read from the PDS one time only.
  * @module gallery/thumbnailCache
  */
+
+// A CID always names the same picture, so a kept PNG is never old
 
 /**
  * @param {Object} options

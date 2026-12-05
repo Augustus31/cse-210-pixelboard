@@ -1,3 +1,7 @@
+/**
+ * Saves, lists, loads, and deletes drawings as records in the signed-in user's PDS.
+ * @module storage/pdsImageStore
+ */
 import {
   saveBoard, loadBoard, updateBoard, isValidTitle, validateTitle,
 } from "../../lexicons/board-convert.js";
