@@ -196,7 +196,11 @@ export function createGallery(root, {
     skippedLine.hidden = state !== 'ready' || skippedCount === 0;
     skippedLine.textContent = `${skippedCount} saved items could not be read.`;
 
-    if (state === 'loading') {
+    // On Refresh or a second open, the cards from the last list stay until the new list
+    // arrives. Empty boxes in their place for a short time looked like a lost gallery.
+    if (state === 'loading' && drawings.length > 0) {
+      renderCards();
+    } else if (state === 'loading') {
       const placeholders = Array.from({ length: perPage }, createPlaceholderCard);
       list.replaceChildren(...placeholders);
     } else if (state === 'error') {
