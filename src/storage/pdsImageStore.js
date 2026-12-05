@@ -1,3 +1,7 @@
+/**
+ * Saves, lists, loads, and deletes drawings as records in the signed-in user's PDS.
+ * @module storage/pdsImageStore
+ */
 import {
   saveBoard, loadBoard, updateBoard, isValidTitle, validateTitle,
 } from "../../lexicons/board-convert.js";
@@ -94,7 +98,8 @@ export function createPdsImageStore({
       throw error;
     }
   }
-  async function entries(agent) {
+  // With onDamaged, a damaged record is passed to it and skipped; without it, the list fails.
+  async function entries(agent, onDamaged) {
     const found = new Map();
     const cursors = new Set();
     let cursor;
@@ -104,7 +109,14 @@ export function createPdsImageStore({
       });
       if (!Array.isArray(data?.records)) throw new Error("PDS returned an invalid drawing list.");
       for (const entry of data.records) {
-        const id = checkEntry(entry, agent.assertDid);
+        let id;
+        try {
+          id = checkEntry(entry, agent.assertDid);
+        } catch (error) {
+          if (!onDamaged) throw error;
+          onDamaged(entry);
+          continue;
+        }
         found.set(id, { ...entry, id });
       }
       cursor = data.cursor;
@@ -149,6 +161,38 @@ export function createPdsImageStore({
     const result = [];
     for (const entry of await entries(agent)) result.push(await decode(agent, entry));
     return result.sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt));
+  }
+  /**
+   * Lists saved drawings without their pictures, with the most recently saved first.
+   * It reads only the records, so it stays fast with many drawings (gallery, issue #19).
+   * A damaged record is skipped and counted, so it does not hide the other drawings.
+   * @returns {Promise<{drawings: object[], skippedCount: number}>} Each drawing is
+   *   `{ id, title, size, savedAt, imageCid, cid, uri }`.
+   */
+  async function listDraftSummaries() {
+    const agent = agentFor();
+    let skippedCount = 0;
+    const found = await entries(agent, () => { skippedCount += 1; });
+    const drawings = found.map((entry) => ({
+      id: entry.id, title: entry.value.title, size: entry.value.width,
+      savedAt: savedTime(entry), imageCid: entry.value.image.ref.$link,
+      cid: entry.cid, uri: entry.uri,
+    }));
+    drawings.sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt));
+    return { drawings, skippedCount };
+  }
+  /**
+   * Reads the saved PNG of a drawing, without decoding it, so the page can show it as an image.
+   * @param {string} imageCid - The PNG reference from listDraftSummaries().
+   * @returns {Promise<Blob>} The PNG file.
+   */
+  async function loadDraftImage(imageCid) {
+    if (typeof imageCid !== "string" || imageCid === "") {
+      throw new Error("A drawing image reference is required.");
+    }
+    const agent = agentFor();
+    const { data } = await agent.com.atproto.sync.getBlob({ did: agent.assertDid, cid: imageCid });
+    return data;
   }
   /**
    * Loads a saved PNG and converts it back to editable pixels.
@@ -198,5 +242,7 @@ export function createPdsImageStore({
     });
     return true;
   }
-  return { saveDraft, listDrafts, loadDraft, updateDraft, deleteDraft };
+  return {
+    saveDraft, listDrafts, listDraftSummaries, loadDraft, loadDraftImage, updateDraft, deleteDraft,
+  };
 }
