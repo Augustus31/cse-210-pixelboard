@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
+import { createBoardPairPost } from './boards.js';
 import { selectRandomTheme } from './theme.js';
 
 const PORT = 3000;
 const THEME_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY_BYTES = 1024;
 let currentTheme = selectRandomTheme();
-let saved_board = null; // eslint-disable-line camelcase
+let savedBoard = null;
 
 setInterval(() => {
   currentTheme = selectRandomTheme();
@@ -52,16 +53,15 @@ function handleSubmission(request, response) {
       return;
     }
 
-    if(!saved_board) {
-      saved_board = submission.boardLink.trim(); 
-    }
-    else{
-      //pair boards
-      createBoardPairPost(saved_board, submission.boardLink.trim(), currentTheme);
-      saved_board = null;
+    const boardLink = submission.boardLink.trim();
+    if (!savedBoard) {
+      savedBoard = boardLink;
+    } else {
+      createBoardPairPost(savedBoard, boardLink, currentTheme);
+      savedBoard = null;
     }
     response.writeHead(200);
-    response.end(JSON.stringify({ boardLink: saved_board })); 
+    response.end(JSON.stringify({ boardLink: savedBoard }));
   });
 }
 

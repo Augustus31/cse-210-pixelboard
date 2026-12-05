@@ -1,6 +1,14 @@
 {
 	"name": "pixelboard-api",
-	"previews": {},
+	"previews": {
+		"d1_databases": [
+			{
+				"binding": "DB",
+				"database_name": "pixelboard-preview-db",
+				"database_id": "6fded8cf-ce4b-4cd4-82fe-7489b81da9e5"
+			}
+		]
+	},
 	"main": "src/index.js",
 	"compatibility_date": "2026-11-27",
 	"assets": {
@@ -12,8 +20,7 @@
 		{
 			"binding": "DB",
 			"database_name": "pixelboard-db",
-			// Local placeholder. Replace this ID before deploying.
-			"database_id": "00000000-0000-4000-8000-000000000001"
+			"database_id": "bdb3176c-8348-47ca-b79f-5743188e6424"
 		}
 	],
 	"observability": {

@@ -1,10 +1,10 @@
 /**
- * makes a bluesky post with two boards
+ * Posts two boards to Bluesky for users to vote on.
  * @param {string} link1 link to first board
  * @param {string} link2 link to second board
- * @param {string} theme 
+ * @param {string} theme current theme
  */
-export function createBoardPairPost(link1, link2, theme){
-    //TODO: implement this function to make a bluesky post with the two boards and the theme, asking users to rate which one is better
-    //this would also need an authenticated bot
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function createBoardPairPost(link1, link2, theme) {
+  // TODO: Use an authenticated bot to post the boards and ask users to vote.
 }

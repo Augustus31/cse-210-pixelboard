@@ -40,20 +40,22 @@ post URI, whether voting is done, and the winner once selected. The `userstats` 
 wins and losses by DID.
 Local D1 state is stored in the ignored `worker/.wrangler/` directory.
 
-Before pushing a configuration that deploys to Cloudflare, run `npx wrangler login` and
-`npx wrangler d1 create pixelboard-db` from `worker/`. Replace the local placeholder ID
-in `worker/wrangler.jsonc` with the returned ID, then run
-`npx wrangler d1 migrations apply DB --remote` before deploying.
+### Hosted databases
 
-For database-backed PR previews, create a separate `pixelboard-preview-db` database and
-bind it as `DB` under `previews.d1_databases`. Copy that preview binding to the top-level
-`d1_databases` array in `worker/wrangler.preview-migrations.jsonc` and apply the same
-migrations from `worker/`:
+The production Worker binds `pixelboard-db` as `DB`. Cloudflare Previews bind the
+separate `pixelboard-preview-db` as `DB` and share its data with one another. To apply
+new migrations, sign in to the Cloudflare account that owns `pixelboard-api` and run
+the appropriate command from `worker/` before deploying:
 
 ```sh
+npx wrangler login
+# Preview
 npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc
+# Production
+npx wrangler d1 migrations apply DB --remote
 ```
 
+These commands apply schema migrations only. Local rows stay in your local database.
 See Cloudflare's [preview database setup](https://developers.cloudflare.com/workers/previews/resources/#d1-migrations).
 
 ### Database schema

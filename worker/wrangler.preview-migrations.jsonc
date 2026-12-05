@@ -1,0 +1,10 @@
+{
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "pixelboard-preview-db",
+			"database_id": "6fded8cf-ce4b-4cd4-82fe-7489b81da9e5",
+			"migrations_dir": "migrations"
+		}
+	]
+}
