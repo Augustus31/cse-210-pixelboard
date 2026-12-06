@@ -23,18 +23,42 @@ async function getThread(threadUri) {
     });
 
     const thread = response.data.thread;
-
-    console.log('Original post:', thread.post.record.text);
-
-    console.log('\nReplies:');
-
-    for (const reply of thread.replies ?? []) {
-        console.log(reply.post.record.text);
-    }
-
     return thread;
 }
 
+function getUserVotes(thread){
+    const userVotes = new Map();
+
+    for (const reply of thread.replies ?? []) {
+        const dateString = reply.post.record.createdAt;
+        const newEpochMilliseconds = Date.parse(dateString);
+        const vote = reply.post.record.text.trim();
+        const handle = reply.post.author.handle;
+        
+        //Skip invalid votes
+        if(vote !== '1' && vote!=='2'){
+            continue;
+        }
+        
+        if(!userVotes.has(handle)){
+            userVotes.set(handle,{
+                    vote: vote,
+                    time:newEpochMilliseconds
+            });
+        }
+        else{
+            const prevReplyMilli = userVotes.get(handle).time;
+            if(prevReplyMilli < newEpochMilliseconds){
+                userVotes.set(handle,{
+                    vote: vote,
+                    time: newEpochMilliseconds
+                });
+            }
+        }        
+    }
+    console.log(userVotes);
+    return userVotes;
+}
 
 
 
@@ -91,7 +115,8 @@ async function main() {
         'Favorite Artwork'
     );
 
-    await getThread('at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z');
+    const thread = await getThread('at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z');
+    getUserVotes(thread);
 }
 
 
