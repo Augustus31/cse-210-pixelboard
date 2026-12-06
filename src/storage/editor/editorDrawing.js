@@ -1,4 +1,4 @@
-import { gridWidth, gridHeight, copyGrid } from '../canvas/main.js';
+import { gridWidth, gridHeight, copyGrid } from '../../canvas/main.js';
 
 /**
  * Copies the current canvas for a PDS save, including transparent cells.

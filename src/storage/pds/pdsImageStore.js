@@ -1,13 +1,12 @@
 /**
  * Saves, lists, loads, and deletes drawings as records in the signed-in user's PDS.
- * @module storage/pdsImageStore
+ * @module storage/pds/pdsImageStore
  */
 import {
   saveBoard, loadBoard, updateBoard, isValidTitle, validateTitle,
-} from "../../lexicons/board-convert.js";
+} from "../../../lexicons/board-convert.js";
 import { BOARD_COLLECTION, createOAuthAgent } from "./oauthAgent.js";
 import { timeFromRecordKey } from "./recordTime.js";
-export { timeFromRecordKey } from "./recordTime.js";
 
 const RKEY = /^(?!\.{1,2}$)[a-zA-Z0-9._~:-]{1,512}$/;
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i;
@@ -153,16 +152,6 @@ export function createPdsImageStore({
     return decode(agent, entry);
   }
   /**
-   * Lists saved drawings, with the most recently saved first.
-   * @returns {Promise<object[]>} The drawings and their record details.
-   */
-  async function listDrafts() {
-    const agent = agentFor();
-    const result = [];
-    for (const entry of await entries(agent)) result.push(await decode(agent, entry));
-    return result.sort((a, b) => Date.parse(b.savedAt) - Date.parse(a.savedAt));
-  }
-  /**
    * Lists saved drawings without their pictures, with the most recently saved first.
    * It reads only the records, so it stays fast with many drawings (gallery, issue #19).
    * A damaged record is skipped and counted, so it does not hide the other drawings.
@@ -243,6 +232,6 @@ export function createPdsImageStore({
     return true;
   }
   return {
-    saveDraft, listDrafts, listDraftSummaries, loadDraft, loadDraftImage, updateDraft, deleteDraft,
+    saveDraft, listDraftSummaries, loadDraft, loadDraftImage, updateDraft, deleteDraft,
   };
 }

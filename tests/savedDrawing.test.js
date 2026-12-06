@@ -1,6 +1,8 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSavedDrawing, saveTitle, findSameTitle } from '../src/storage/savedDrawing.js';
+import {
+  createSavedDrawing, saveTitle, findSameTitle,
+} from '../src/storage/editor/savedDrawing.js';
 
 const ALICE = 'did:plc:alice';
 const BOB = 'did:plc:bob';

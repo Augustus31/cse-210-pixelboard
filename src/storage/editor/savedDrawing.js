@@ -1,8 +1,8 @@
 /**
  * Finds which PDS record a Save writes to: a new record, or a saved drawing with the same title.
- * @module storage/savedDrawing
+ * @module storage/editor/savedDrawing
  */
-import { DEFAULT_TITLE } from './pdsImageStore.js';
+import { DEFAULT_TITLE } from '../pds/pdsImageStore.js';
 
 /**
  * @typedef {Object} SavedRecord
