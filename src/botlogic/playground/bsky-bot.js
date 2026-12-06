@@ -13,11 +13,11 @@ async function login() {
     });
 }
 
-async function getThread() {
+async function getThread(threadUri) {
 
     // Retrieve thread
     const response = await agent.getPostThread({
-        uri: 'at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z',
+        uri: threadUri,
         depth: 1,
         parentHeight: 0,
     });
@@ -38,40 +38,40 @@ async function getThread() {
 
 
 
-async function createPost() {
+async function createPost(image1Path,image2Path,theme) {
 
 
-    const fileB1 = await readFile("./Kirby.png"); // image to post
-    const fileB2 = await readFile("./Tree.png"); // image to post
+    const fileB1 = await readFile(image1Path);
+    const fileB2 = await readFile(image2Path);
 
     /* blob 1 */
     const uploadResult1 = await agent.uploadBlob(fileB1, {
-        encoding: 'image/png', // or 'video/mp4', etc.
+        encoding: 'image/png',
     });
 
     const blobRef1 = uploadResult1.data.blob;
 
     /* blob 2 */
     const uploadResult2 = await agent.uploadBlob(fileB2, {
-        encoding: 'image/png', // or 'video/mp4', etc.
+        encoding: 'image/png',
     });
 
     const blobRef2 = uploadResult2.data.blob;
 
     const response = await agent.post({
-        text: 'Which image is better? comment 1 for Kirby, comment 2 for Tree',
+        text: `Theme: ${theme}\n\nWhich image is better? Comment 1 or 2 to vote!`,
 
         embed: {
             $type: 'app.bsky.embed.images',
             images: [
                 {
                     /* image 1 */
-                    alt: 'Kirby Drawing', // Required alt text
+                    alt: 'image1',
                     image: blobRef1,
                 },
                 {
                     /* image 2 */
-                    alt: 'Tree Drawing', // Required alt text
+                    alt: 'image2',
                     image: blobRef2,
                 },
             ],
@@ -80,24 +80,18 @@ async function createPost() {
 
 
 
-    console.log('Post created!');
-    console.log('URI:', response.uri);
-    console.log('CID:', response.cid);
-}
+    console.log('URI:', response.uri);}
 
 async function main() {
     await login();
 
-    // Create a voting post
     const post = await createPost(
         './Kirby.png',
         './Tree.png',
         'Favorite Artwork'
     );
 
-    // Retrieve its thread
-    // You can also call this 24 hours later.
-    await getThread();
+    await getThread('at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z');
 }
 
 
