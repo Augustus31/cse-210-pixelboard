@@ -11,8 +11,9 @@
     <canvas id="splatter-bg" aria-hidden="true"></canvas>
     <div class="frame">
       <header class="site-header">
-        <a class="brand" href="./">Pixelboard</a>
+        <a id="brand" class="brand" href="./">Pixelboard</a>
         <nav class="site-nav" aria-label="Page">
+          <a id="gallery-link" class="nav-link" href="#gallery" hidden>Gallery</a>
           <div class="account" role="group" aria-label="Account">
             <button id="login-button" class="nav-link" type="button" aria-expanded="false"
               aria-controls="login-popover" disabled>Log in</button>
@@ -35,7 +36,7 @@
         <span class="prompt-label">Today's prompt: </span>
         <strong id="prompt-text" class="prompt-text">…</strong>
       </p>
-      <main class="page-body">
+      <main id="editor-view" class="page-body">
         <section class="editor" aria-label="Drawing workspace">
           <div class="title-row">
             <input id="title-input" class="title-input" type="text" value="Untitled"
@@ -56,13 +57,23 @@
                 </div>
               </div>
             </div>
-            <button id="save-button" class="button title-button" type="button" aria-label="Save">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
-                stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
-              </svg>
-              <span class="title-button-text">Save</span>
-            </button>
+            <div class="save-picker">
+              <button id="save-button" class="button title-button" type="button" aria-label="Save">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
+                  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+                </svg>
+                <span class="title-button-text">Save</span>
+              </button>
+              <div id="replace-confirm" class="popover size-confirm" role="alertdialog"
+                aria-labelledby="replace-confirm-text" hidden>
+                <p id="replace-confirm-text" class="size-confirm-text"></p>
+                <div class="size-confirm-buttons">
+                  <button id="replace-cancel" class="button secondary" type="button">Cancel</button>
+                  <button id="replace-accept" class="button primary" type="button">Replace</button>
+                </div>
+              </div>
+            </div>
             <button id="save-png-button" class="button title-button" type="button" aria-label="Save PNG">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                 stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -102,6 +113,29 @@
           </div>
         </aside>
       </main>
+      <main id="gallery" class="gallery" aria-labelledby="gallery-title" hidden>
+        <div class="gallery-head">
+          <h1 id="gallery-title" class="gallery-title" tabindex="-1">Gallery</h1>
+          <button id="gallery-refresh" class="button" type="button">Refresh</button>
+          <button id="gallery-back" class="button gallery-back" type="button">Back to canvas</button>
+        </div>
+        <div class="gallery-body">
+          <ul id="gallery-list" class="gallery-list" aria-label="Saved drawings"></ul>
+          <div id="gallery-message" class="gallery-message" hidden>
+            <p id="gallery-message-text"></p>
+            <button id="gallery-retry" class="button" type="button" hidden>Try again</button>
+          </div>
+        </div>
+        <div class="gallery-foot">
+          <p id="gallery-skipped" class="gallery-skipped" hidden></p>
+          <nav class="gallery-pager" aria-label="Gallery pages" hidden>
+            <button id="gallery-previous" class="button" type="button">‹ Previous</button>
+            <span id="gallery-page" class="gallery-page" aria-live="polite"></span>
+            <button id="gallery-next" class="button" type="button">Next ›</button>
+          </nav>
+        </div>
+        <div id="gallery-status" class="status-row" role="status"></div>
+      </main>
     </div>
     <script type="module">
       import { startSplatter } from './src/background/splatter.js';
@@ -109,6 +143,7 @@
       import { beginStep, endStep } from './src/canvas/history.js';
       import { save, savePng } from './src/canvas/save.js';
       import { connectEditorStorage } from './src/storage/editorStorage.js';
+      import { createReplaceConfirm } from './src/storage/UI/replaceConfirmUI.js';
       import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
       import { createPointerInput } from './src/canvas/UI/pointerInputUI.js';
       import { createCanvasStage } from './src/canvas/UI/canvasStageUI.js';
@@ -127,17 +162,26 @@
       import { DEFAULT_SWATCH_COLORS } from './src/color/UI/swatchUI.js';
       import { tool } from './src/canvas/tools/main.js';
       import { showStatus, subscribe as subscribeToStatus } from './src/status.js';
+      import { createGallery } from './src/gallery/UI/galleryUI.js';
+      import { connectGalleryRoute } from './src/gallery/UI/galleryRouteUI.js';
+      import { createOpenDrawing } from './src/gallery/openDrawing.js';
+      import { replaceDrawing } from './src/canvas/replaceDrawing.js';
+      import { hasDrawing } from './src/canvas/main.js';
       import { loadPrompt } from './src/prompt/prompt.js';
 
-      // Each message shows below the canvas for 5 seconds
-      const statusElement = document.getElementById('status');
+      // Each message shows for 5 seconds, below the canvas and at the bottom of the gallery,
+      // so it is visible in both views
+      const statusElements = [document.getElementById('status'), document.getElementById('gallery-status')];
       let statusTimer = null;
+      function setStatusText(text) {
+        for (const element of statusElements) {
+          element.textContent = text;
+        }
+      }
       subscribeToStatus((text) => {
-        statusElement.textContent = text;
+        setStatusText(text);
         clearTimeout(statusTimer);
-        statusTimer = setTimeout(() => {
-          statusElement.textContent = '';
-        }, 5000);
+        statusTimer = setTimeout(() => setStatusText(''), 5000);
       });
 
       // Login leaves the page, so the drawing is kept in this tab and comes back after.
@@ -244,7 +288,14 @@
       // --- save ---
 
       const titleInput = document.getElementById('title-input');
-      connectEditorStorage({ showStatus });
+      // Save asks below the Save button before it replaces a saved drawing with the same title
+      const replaceConfirm = createReplaceConfirm({
+        box: document.getElementById('replace-confirm'),
+        text: document.getElementById('replace-confirm-text'),
+        cancelButton: document.getElementById('replace-cancel'),
+        acceptButton: document.getElementById('replace-accept'),
+      });
+      const editorStorage = connectEditorStorage({ showStatus, askToReplace: replaceConfirm.ask });
       document.getElementById('save-button').addEventListener('click', () => {
         save({ title: titleInput.value }).catch((error) => showStatus(error.message));
       });
@@ -259,6 +310,47 @@
         savePng({ title: titleInput.value, cellSize: pngCellSize, onError: showStatus });
       }
       document.getElementById('save-png-button').addEventListener('click', onSavePng);
+
+      // --- gallery ---
+
+      // The gallery uses the same PDS store as the Save button
+      async function getStore() {
+        const storage = await editorStorage;
+        if (storage === null) throw new Error('PDS storage is not connected.');
+        return storage.store;
+      }
+
+      const openDrawing = createOpenDrawing({
+        replaceDrawing,
+        titleInput,
+        getEditorStorage: () => editorStorage,
+        // galleryRoute is made below; Load runs only after that
+        showEditor: () => galleryRoute.showEditor(),
+        clearFocus: () => document.activeElement?.blur(),
+        showStatus,
+      });
+
+      // The canvas no longer belongs to a deleted record, so the next Save makes a new one
+      async function forgetDeletedDrawing(id) {
+        (await editorStorage)?.forgetDeletedDrawing(id);
+      }
+
+      const gallery = createGallery(document.getElementById('gallery'), {
+        getStore,
+        onBackToCanvas: () => galleryRoute.showEditor(),
+        hasDrawing,
+        onOpenDrawing: openDrawing,
+        onDeleted: forgetDeletedDrawing,
+        showStatus,
+      });
+      const galleryRoute = connectGalleryRoute({
+        link: document.getElementById('gallery-link'),
+        brand: document.getElementById('brand'),
+        editorView: document.getElementById('editor-view'),
+        galleryView: document.getElementById('gallery'),
+        gallery,
+        initAuth,
+      });
 
       // --- tools ---
 

@@ -2,7 +2,7 @@
  * Building the three layers of canvas, and handling corresponding events when the canvas changes
  * @module canvas/UI/canvasStageUI
  */
-import { gridWidth, gridHeight, setGridSize } from '../main.js';
+import { gridWidth, gridHeight, setGridSize, subscribe as subscribeGrid } from '../main.js';
 import { clearHistory } from '../history.js';
 import { scale, resetZoom, subscribe as subscribeZoom } from '../zoom.js';
 import { createCheckerboard } from './checkerboardUI.js';
@@ -82,11 +82,17 @@ export function createCanvasStage(viewport, stage) {
   let builtViewportSize = 0;
   let builtCellSize = 1;
 
+  // The grid size when the layers were made, in cells
+  let builtGridWidth = 0;
+  let builtGridHeight = 0;
+
   // 2 when a cell size can have half CSS pixels
   let pixelParts = applyCellPixelParts();
 
   // Checkerboard -> canvas -> input detection
   function makeLayers() {
+    builtGridWidth = gridWidth;
+    builtGridHeight = gridHeight;
     builtViewportSize = viewport.clientWidth;
     builtCellSize = cellSizeFor(builtViewportSize, gridWidth, gridHeight, pixelParts);
 
@@ -154,20 +160,27 @@ export function createCanvasStage(viewport, stage) {
   }
   window.addEventListener('resize', onWindowResize);
 
+  // The grid size can change without the size menu: a drawing from the gallery,
+  // or Undo and Redo of that load. The layers need a new cell size for the new grid,
+  // so the canvas keeps its size on screen.
+  function onGridChange() {
+    if (gridWidth === builtGridWidth && gridHeight === builtGridHeight) {
+      return;
+    }
+    rebuild();
+  }
+  const unsubscribeGrid = subscribeGrid(onGridChange);
+
   /**
    * Starts a new empty image. The canvas keeps its size on screen.
+   * The grid listener (onGridChange) makes the layers for the new size.
    * @param {number} size - In cells, for the width and the height
    */
   function applyGridSize(size) {
-    removeLayers();
     setGridSize(size, size);
 
     // Undo steps from the old size do not fit the new grid
     clearHistory();
-
-    makeLayers();
-    zoom.measure();
-    resetZoom();
   }
 
   function getCanvasRect() {
@@ -188,6 +201,7 @@ export function createCanvasStage(viewport, stage) {
 
   function destroy() {
     unsubscribeZoom();
+    unsubscribeGrid();
     viewportObserver.disconnect();
     window.removeEventListener('resize', onWindowResize);
     zoom.destroy();

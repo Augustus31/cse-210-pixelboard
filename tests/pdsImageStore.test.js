@@ -259,6 +259,79 @@ test("editor RGBA saves and updates write the title", async () => {
   assert.equal(f.records.get(saved.id).value.title, "Untitled");
 });
 
+// The gallery needs a fast list: records only, no PNG reads or decodes.
+test("summaries list records newest first without reading any PNG", async () => {
+  const f = fixture();
+  const first = await f.store.saveDraft({ ...drawing(), title: "Old" });
+  f.setTime("2026-11-26T13:00:00.000Z");
+  const second = await f.store.saveDraft({ ...drawing(40), title: "New" });
+  f.calls.length = 0;
+  const { drawings, skippedCount } = await f.store.listDraftSummaries();
+  assert.equal(skippedCount, 0);
+  assert.deepEqual(drawings, [
+    { id: second.id, title: "New", size: 40, savedAt: "2026-11-26T13:00:00.000Z",
+      imageCid: f.records.get(second.id).value.image.ref.$link,
+      cid: second.cid, uri: second.uri },
+    { id: first.id, title: "Old", size: 25, savedAt: "2026-11-26T12:00:00.000Z",
+      imageCid: f.records.get(first.id).value.image.ref.$link,
+      cid: first.cid, uri: first.uri },
+  ]);
+  assert.deepEqual(f.calls.map((call) => call.method), ["listRecords"]);
+});
+
+test("summaries follow the pagination cursor", async () => {
+  const f = fixture({ pageSize: 2 });
+  for (let i = 0; i < 5; i++) await f.store.saveDraft(drawing());
+  f.calls.length = 0;
+  const { drawings } = await f.store.listDraftSummaries();
+  assert.equal(drawings.length, 5);
+  assert.equal(f.calls.filter((call) => call.method === "listRecords").length, 3);
+});
+
+test("summaries skip and count damaged records instead of failing", async () => {
+  const f = fixture();
+  const good = await f.store.saveDraft({ ...drawing(), title: "Good" });
+  const bad = await f.store.saveDraft(drawing());
+  delete f.records.get(bad.id).value.title;
+  const { drawings, skippedCount } = await f.store.listDraftSummaries();
+  assert.deepEqual(drawings.map((item) => item.id), [good.id]);
+  assert.equal(skippedCount, 1);
+});
+
+test("summaries reject when the account changes during the list", async () => {
+  let f;
+  f = fixture({ intercept: ({ method }) => {
+    if (method === "listRecords") f.setDid("did:plc:other");
+  } });
+  await assert.rejects(f.store.listDraftSummaries(), /account changed/);
+});
+
+test("summaries reject when signed out, without a request", async () => {
+  const f = fixture();
+  f.setDid(null);
+  await assert.rejects(f.store.listDraftSummaries(), /Sign in/);
+  assert.equal(f.calls.length, 0);
+});
+
+test("a drawing image is the saved PNG blob, read with one request", async () => {
+  const f = fixture();
+  const saved = await f.store.saveDraft(drawing());
+  const imageCid = f.records.get(saved.id).value.image.ref.$link;
+  f.calls.length = 0;
+  const image = await f.store.loadDraftImage(imageCid);
+  assert.ok(image instanceof globalThis.Blob);
+  assert.deepEqual(JSON.parse(await image.text()).width, 25);
+  assert.deepEqual(f.calls.map((call) => call.method), ["getBlob"]);
+});
+
+test("a drawing image needs a PNG reference", async () => {
+  const f = fixture();
+  for (const imageCid of [undefined, "", 42]) {
+    await assert.rejects(f.store.loadDraftImage(imageCid), /image reference/);
+  }
+  assert.equal(f.calls.length, 0);
+});
+
 test("board-convert helpers require a valid title", async () => {
   const { saveBoard, updateBoard } = await import("../lexicons/board-convert.js");
   const agent = { assertDid: "did:plc:owner" };
