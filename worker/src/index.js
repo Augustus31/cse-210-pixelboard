@@ -20,4 +20,7 @@ export default {
 		return Response.json({ error: 'Not found'}, { status: 404 });
 
 	},
+  async scheduled() {
+    console.log("processed cron jobs");
+	}
 };
