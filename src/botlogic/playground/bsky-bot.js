@@ -61,6 +61,20 @@ function getUserVotes(thread){
 }
 
 
+async function getFinalVotes(userVotes){
+    let numberOf1s = 0;
+    let numberOf2s = 0;
+    for(const [key, value] of userVotes){
+        if(value.vote === '1'){
+            numberOf1s+=1;
+        }
+        else{
+            numberOf2s+=1;
+        }
+    }
+    return {numberOf1s,numberOf2s};
+}
+
 
 async function createPost(image1Path,image2Path,theme) {
 
@@ -116,7 +130,8 @@ async function main() {
     );
 
     const thread = await getThread('at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z');
-    getUserVotes(thread);
+    const userVotes = getUserVotes(thread);
+    console.log(getFinalVotes(userVotes));
 }
 
 
