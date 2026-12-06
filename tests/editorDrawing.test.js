@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setGridSize, setCell, gridWidth } from '../src/canvas/main.js';
-import { readEditorDrawing } from '../src/storage/editorDrawing.js';
+import { readEditorDrawing } from '../src/storage/editor/editorDrawing.js';
 
 test('saving copies the current RGBA pixels without changing the canvas', () => {
   setGridSize(32, 32);

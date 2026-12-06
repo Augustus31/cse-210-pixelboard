@@ -1,6 +1,6 @@
 /**
  * Shows the yes/no question below the Save button before Save replaces a saved drawing.
- * @module storage/UI/replaceConfirmUI
+ * @module storage/editor/UI/replaceConfirmUI
  */
 
 /**

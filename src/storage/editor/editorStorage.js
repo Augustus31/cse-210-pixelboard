@@ -1,11 +1,11 @@
 /**
  * Connects the editor's Save button and the gallery to the drawing store in the user's PDS.
- * @module storage/editorStorage
+ * @module storage/editor/editorStorage
  */
 import { readEditorDrawing } from './editorDrawing.js';
-import { createPdsImageStore } from './pdsImageStore.js';
-import { setSaveHandler } from '../canvas/save.js';
-import { rgbaBoard } from './rgbaBoard.js';
+import { createPdsImageStore } from '../pds/pdsImageStore.js';
+import { setSaveHandler } from '../../canvas/save.js';
+import { rgbaBoard } from '../pds/rgbaBoard.js';
 import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js';
 
 /**
@@ -34,7 +34,7 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
   const saveButton = document.getElementById('save-button');
   saveButton.disabled = true;
   try {
-    const auth = await import('../Oauth/oauthClient.js');
+    const auth = await import('../../Oauth/oauthClient.js');
     await auth.initAuth();
     const store = createPdsImageStore({
       authFetch: auth.authFetch, currentDid: auth.currentDid, boardIO: rgbaBoard,

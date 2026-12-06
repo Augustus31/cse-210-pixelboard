@@ -1,5 +1,5 @@
 import { BOARD_COLLECTION } from './oauthAgent.js';
-import { validateTitle } from '../../lexicons/board-convert.js';
+import { validateTitle } from '../../../lexicons/board-convert.js';
 
 /**
  * Converts editor colors to a PNG without flattening empty or translucent cells.

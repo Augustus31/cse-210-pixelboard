@@ -4,11 +4,11 @@
 
 The gallery (issue #19) is a second view in the same page, `index.html`. The URL hash `#gallery` shows it, and only a logged-in user sees it. The **Gallery** link in the header appears after login. The code is in `src/gallery/`.
 
-- **Two-step loading.** `listDraftSummaries()` in `src/storage/pdsImageStore.js` reads only the records (one `listRecords` request for each 100 drawings) and sorts them, newest first. Then the gallery reads the PNG blobs (`loadDraftImage()`) only for the cards on the current page. The browser shows each PNG in an `<img>` with `image-rendering: pixelated`, scaled to a fixed box. `thumbnailCache.js` keeps the PNGs that were read, so a page that the user saw before shows at once.
+- **Two-step loading.** `listDraftSummaries()` in `src/storage/pds/pdsImageStore.js` reads only the records (one `listRecords` request for each 100 drawings) and sorts them, newest first. Then the gallery reads the PNG blobs (`loadDraftImage()`) only for the cards on the current page. The browser shows each PNG in an `<img>` with `image-rendering: pixelated`, scaled to a fixed box. `thumbnailCache.js` keeps the PNGs that were read, so a page that the user saw before shows at once.
 - **Pages, not scrolling.** The number of cards on a page comes from the size of the gallery area and the card size in the CSS (`gridFit()` in `galleryPages.js`). The current frame gives 5 columns × 2 rows. **Previous** and **Next** change the page.
 - **Load** puts the drawing on the canvas as one undo step (`replaceDrawing()` in `src/canvas/replaceDrawing.js`). If the canvas has a drawing, the gallery asks first. Only the editor sizes (32, 64, 128, 256) can be loaded. A record of another size (the Lexicon allows 1–512) shows **Unsupported size**, and the user can only delete it.
 - **Delete** always asks first, then deletes the record from the PDS.
-- **The title is the name of a drawing.** Save with a new title makes a new record. If the PDS has a drawing with the same title, Save always asks before it replaces that drawing (`src/storage/savedDrawing.js`, `src/storage/UI/replaceConfirmUI.js`).
+- **The title is the name of a drawing.** Save with a new title makes a new record. If the PDS has a drawing with the same title, Save always asks before it replaces that drawing (`src/storage/editor/savedDrawing.js`, `src/storage/editor/UI/replaceConfirmUI.js`).
 - Questions open inside the page (in the card, or below the Save button), not as a browser `confirm()`.
 
 ## Context

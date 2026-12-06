@@ -1,6 +1,6 @@
 import test, { describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { createReplaceConfirm } from '../src/storage/UI/replaceConfirmUI.js';
+import { createReplaceConfirm } from '../src/storage/editor/UI/replaceConfirmUI.js';
 
 /** A stand-in for a DOM element. Node has no DOM, so the tests use this. */
 class FakeElement extends EventTarget {
