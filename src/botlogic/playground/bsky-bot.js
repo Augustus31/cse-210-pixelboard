@@ -2,16 +2,18 @@ import 'dotenv/config';
 import { AtpAgent } from '@atproto/api';
 import { readFile } from 'fs/promises';
 
-async function getThread() {
-    const agent = new AtpAgent({
+const agent = new AtpAgent({
         service: 'https://bsky.social',
     });
 
-    // Authenticate
+async function login() {
     await agent.login({
         identifier: process.env.BSKY_HANDLE,
         password: process.env.BSKY_APP_PASSWORD,
     });
+}
+
+async function getThread() {
 
     // Retrieve thread
     const response = await agent.getPostThread({
@@ -37,22 +39,7 @@ async function getThread() {
 
 
 async function createPost() {
-    const agent = new AtpAgent({
-        service: 'https://bsky.social',
-    });
 
-    // Login
-    await agent.login({
-        identifier: process.env.BSKY_HANDLE,
-        password: process.env.BSKY_APP_PASSWORD,
-    });
-
-    // Create post
-    /*
-    const response = await agent.post({
-        text: 'Hello Bluesky! This is my first automated post.',
-    });
-    */
 
     const fileB1 = await readFile("./Kirby.png"); // image to post
     const fileB2 = await readFile("./Tree.png"); // image to post
@@ -98,7 +85,21 @@ async function createPost() {
     console.log('CID:', response.cid);
 }
 
+async function main() {
+    await login();
 
-getThread().catch(console.error);
-createPost().catch(console.error);
+    // Create a voting post
+    const post = await createPost(
+        './Kirby.png',
+        './Tree.png',
+        'Favorite Artwork'
+    );
+
+    // Retrieve its thread
+    // You can also call this 24 hours later.
+    await getThread();
+}
+
+
+main()
 
