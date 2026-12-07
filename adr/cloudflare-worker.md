@@ -1,5 +1,13 @@
 # Backend Architecture: Cloudflare Worker
 
+## Context
+
+In order to implemement our game app, the app needs two things: 
+  - both a frontend for the drawing aspect
+  - a backend for the game logic (daily theme gen, submissions and pairirngs, cron jobs for closing pairings and making matchings) and integration with bluesky. 
+ 
+We implemented the frontend and realized after committing to a project idea, that we were going to need a backend for the reasons above. We also realized that the backend code does not need to keep state between requests, as long as the state is in the database that every request can read and write. This led us to some kind of serverless backend (due to budget) that could also had some kind of database that allowed us to synchronize state. 
+
 ## Decision
 
 Run the backend as one Cloudflare Worker, in the `cse-210-pixelboard/worker/` folder. The same Worker also is used to serve the frontend. 
@@ -9,13 +17,6 @@ Run the backend as one Cloudflare Worker, in the `cse-210-pixelboard/worker/` fo
   - **Plan**: Use the worker free plan. If we need more, we can change to the paid plan ($5/month) without making changes to the code.
   - **Deployment**: Automatically deploys the changes made to main(which is production) in our case.
 
-## Context
-
-In order to implemement our game app, the app needs two things: 
-  - both a frontend for the drawing aspect
-  - a backend for the game logic (daily theme gen, submissions and pairirngs, cron jobs for closing pairings and making matchings) and integration with bluesky. 
- 
-We implemented the frontend and realized after committing to a project idea, that we were going to need a backend for the reasons above. We also realized that the backend code does not need to keep state between requests, as long as the state is in the database that every request can read and write. This led us to some kind of serverless backend (due to budget) that could also had some kind of database that allowed us to synchronize state. 
 ## Alternatives
 
 - **Keep node server on a VM like EC2**: This would require a server to be running 24/7, which is not ideal from a budget perspective. Nobody on the team wanted to take on the burden of managing a server on their own either. Also, as explained above, we don't necessarily need a constantly running backend, which makes this kind of architecture overkill. 
