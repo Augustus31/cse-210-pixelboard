@@ -1050,3 +1050,44 @@ body {
   line-height: 1;
   transform: rotate(-2deg);
 }
+
+/* --- Stats box --- */
+
+/* The stats box above the frame, and the frame. The stack is in the middle of the window,
+   in place of the frame. */
+.page-stack {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* A small box with the same line as the frame. It is always there, also before login,
+   so the frame does not move when the user logs in. */
+.stats-panel {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 6px 16px;
+  background: white;
+  border: 2px solid var(--line);
+  font-family: var(--hand);
+  font-size: 17px;
+}
+
+.stats-value {
+  margin-left: 4px;
+  font-size: 20px;
+}
+
+/* An empty message takes no room */
+.stats-message:empty {
+  display: none;
+}
+
+.stats-message {
+  font-size: 15px;
+  color: var(--muted);
+}
