@@ -13,66 +13,54 @@ async function login() {
     });
 }
 
-async function getThread(threadUri) {
 
-    // Retrieve thread
-    const response = await agent.getPostThread({
-        uri: threadUri,
-        depth: 1,
-        parentHeight: 0,
+async function getUserVotes(vote1Uri,vote2Uri){
+    const likes1 = await agent.getLikes({
+        uri: vote1Uri,
+        limit: 100
+    });
+    const likes2 = await agent.getLikes({
+        uri: vote2Uri,
+        limit: 100
+    });
+    
+    return {numberOf1s:likes1.data.likes.length,numberOf2s:likes2.data.likes.length};
+}
+
+async function createVotingReplies(postUri, postCid) {
+
+    const vote1 = await agent.post({
+        text: "Vote 1",
+        reply: {
+            root: {
+                uri: postUri,
+                cid: postCid
+            },
+            parent: {
+                uri: postUri,
+                cid: postCid
+            }
+        }
     });
 
-    const thread = response.data.thread;
-    return thread;
-}
-
-function getUserVotes(thread){
-    const userVotes = new Map();
-
-    for (const reply of thread.replies ?? []) {
-        const dateString = reply.post.record.createdAt;
-        const newEpochMilliseconds = Date.parse(dateString);
-        const vote = reply.post.record.text.trim();
-        const handle = reply.post.author.handle;
-        
-        //Skip invalid votes
-        if(vote !== '1' && vote!=='2'){
-            continue;
-        }
-        
-        if(!userVotes.has(handle)){
-            userVotes.set(handle,{
-                    vote: vote,
-                    time:newEpochMilliseconds
-            });
-        }
-        else{
-            const prevReplyMilli = userVotes.get(handle).time;
-            if(prevReplyMilli < newEpochMilliseconds){
-                userVotes.set(handle,{
-                    vote: vote,
-                    time: newEpochMilliseconds
-                });
+    const vote2 = await agent.post({
+        text: "Vote 2",
+        reply: {
+            root: {
+                uri: postUri,
+                cid: postCid
+            },
+            parent: {
+                uri: vote1.uri, 
+                cid: vote1.cid
             }
-        }        
-    }
-    console.log(userVotes);
-    return userVotes;
-}
-
-
-async function getFinalVotes(userVotes){
-    let numberOf1s = 0;
-    let numberOf2s = 0;
-    for(const [key, value] of userVotes){
-        if(value.vote === '1'){
-            numberOf1s+=1;
         }
-        else{
-            numberOf2s+=1;
-        }
-    }
-    return {numberOf1s,numberOf2s};
+    });
+
+    return {
+        vote1Uri: vote1.uri,
+        vote2Uri: vote2.uri
+    };
 }
 
 
@@ -118,20 +106,24 @@ async function createPost(image1Path,image2Path,theme) {
 
 
 
-    console.log('URI:', response.uri);}
+    console.log('URI:', response.uri);
+    return{uri: response.uri,cid:response.cid};
+}
 
 async function main() {
     await login();
 
-    const post = await createPost(
-        './Kirby.png',
-        './Tree.png',
-        'Favorite Artwork'
-    );
+    // const post = await createPost(
+    //     './Kirby.png',
+    //     './Tree.png',
+    //     'Favorite Artwork'
+    // );
 
-    const thread = await getThread('at://did:plc:2inkrdcp4mbla5ceh37t33zo/app.bsky.feed.post/3n3qkq2gu2m2z');
-    const userVotes = getUserVotes(thread);
-    console.log(getFinalVotes(userVotes));
+    // const votingReplies = await createVotingReplies(post.uri,post.cid);
+    // console.log(votingReplies.vote1Uri,votingReplies.vote2Uri);
+    //const userVotes = await getUserVotes(votingReplies.vote1Uri,votingReplies.vote2Uri);
+    const userVotes = await getUserVotes('at://did:plc:nxbmlcipyieksnpxiatmyhx6/app.bsky.feed.post/3n443x5bkca2c','at://did:plc:nxbmlcipyieksnpxiatmyhx6/app.bsky.feed.post/3n443x5d4gg26');
+    console.log(userVotes);
 }
 
 
