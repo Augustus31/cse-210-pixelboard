@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BOARD_COLLECTION } from "../src/storage/oauthAgent.js";
+import { BOARD_COLLECTION } from "../src/storage/pds/oauthAgent.js";
 
 const schema = JSON.parse(readFileSync(
   new globalThis.URL("../lexicons/app/image-board.json", import.meta.url), "utf8",
