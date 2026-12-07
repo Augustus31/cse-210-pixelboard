@@ -1,7 +1,8 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createPdsImageStore, timeFromRecordKey } from "../src/storage/pdsImageStore.js";
-import { BOARD_COLLECTION } from "../src/storage/oauthAgent.js";
+import { createPdsImageStore } from "../src/storage/pds/pdsImageStore.js";
+import { timeFromRecordKey } from "../src/storage/pds/recordTime.js";
+import { BOARD_COLLECTION } from "../src/storage/pds/oauthAgent.js";
 
 // Canvas primitives are test doubles. Production calls the actual Lexicon functions.
 const previousDocument = globalThis.document;
@@ -120,7 +121,8 @@ test("updates preserve creation time and identity; list sorts by last saved time
   assert.equal(updated.uri, first.uri);
   assert.equal(f.records.get(first.id).value.createdAt, first.savedAt);
   assert.equal(f.records.get(first.id).value.updatedAt, updated.savedAt);
-  assert.deepEqual((await f.store.listDrafts()).map((item) => item.id), [first.id, second.id]);
+  const { drawings } = await f.store.listDraftSummaries();
+  assert.deepEqual(drawings.map((item) => item.id), [first.id, second.id]);
   assert.equal(await f.store.deleteDraft(first.id), true);
   assert.equal(await f.store.loadDraft(first.id), null);
   assert.equal(await f.store.deleteDraft(first.id), false);
@@ -154,7 +156,7 @@ test("invalid pixels, unsupported dimensions and signed-out sessions cannot writ
     await assert.rejects(f.store.saveDraft(input), /Drawings require/);
   }
   f.setDid(null);
-  await assert.rejects(f.store.listDrafts(), /Sign in/);
+  await assert.rejects(f.store.listDraftSummaries(), /Sign in/);
   assert.equal(f.calls.length, 0);
 });
 
@@ -191,12 +193,12 @@ test("missing records and missing PNG data have distinct results", async () => {
 test("repeated pagination cursors reject instead of looping", async () => {
   const f = fixture({ intercept: ({ method, json }) => method === "listRecords"
     ? json({ records: [], cursor: "repeat" }) : undefined });
-  await assert.rejects(f.store.listDrafts(), /pagination cursor/);
+  await assert.rejects(f.store.listDraftSummaries(), /pagination cursor/);
 });
 
 
 test("editor RGBA saves, updates and loads without dropping alpha", async () => {
-  const { rgbaBoard } = await import("../src/storage/rgbaBoard.js");
+  const { rgbaBoard } = await import("../src/storage/pds/rgbaBoard.js");
   const f = fixture({ boardIO: rgbaBoard });
   const input = { size: 32, pixels: Array(1024).fill("#00000000") };
   input.pixels[0] = "#ff000080";
@@ -220,7 +222,8 @@ test("the title is saved exactly as typed and returned on load and list", async 
   const updated = await f.store.updateDraft(saved.id, { ...drawing(), title: "Renamed" });
   assert.equal(updated.title, "Renamed");
   assert.equal(f.records.get(saved.id).value.title, "Renamed");
-  assert.deepEqual((await f.store.listDrafts()).map((item) => item.title), ["Renamed"]);
+  const { drawings } = await f.store.listDraftSummaries();
+  assert.deepEqual(drawings.map((item) => item.title), ["Renamed"]);
 });
 
 test("blank or missing titles are saved as Untitled", async () => {
@@ -247,16 +250,91 @@ test("records without a title are rejected as damaged", async () => {
   const saved = await f.store.saveDraft(drawing());
   delete f.records.get(saved.id).value.title;
   await assert.rejects(f.store.loadDraft(saved.id), /damaged/);
-  await assert.rejects(f.store.listDrafts(), /damaged/);
+  const result = await f.store.listDraftSummaries();
+  assert.deepEqual(result.drawings, []);
+  assert.equal(result.skippedCount, 1);
 });
 
 test("editor RGBA saves and updates write the title", async () => {
-  const { rgbaBoard } = await import("../src/storage/rgbaBoard.js");
+  const { rgbaBoard } = await import("../src/storage/pds/rgbaBoard.js");
   const f = fixture({ boardIO: rgbaBoard });
   const saved = await f.store.saveDraft({ ...drawing(32, "#00000000"), title: "Sky" });
   assert.equal(f.records.get(saved.id).value.title, "Sky");
   await f.store.updateDraft(saved.id, { ...drawing(32, "#00000000"), title: "" });
   assert.equal(f.records.get(saved.id).value.title, "Untitled");
+});
+
+// The gallery needs a fast list: records only, no PNG reads or decodes.
+test("summaries list records newest first without reading any PNG", async () => {
+  const f = fixture();
+  const first = await f.store.saveDraft({ ...drawing(), title: "Old" });
+  f.setTime("2026-11-26T13:00:00.000Z");
+  const second = await f.store.saveDraft({ ...drawing(40), title: "New" });
+  f.calls.length = 0;
+  const { drawings, skippedCount } = await f.store.listDraftSummaries();
+  assert.equal(skippedCount, 0);
+  assert.deepEqual(drawings, [
+    { id: second.id, title: "New", size: 40, savedAt: "2026-11-26T13:00:00.000Z",
+      imageCid: f.records.get(second.id).value.image.ref.$link,
+      cid: second.cid, uri: second.uri },
+    { id: first.id, title: "Old", size: 25, savedAt: "2026-11-26T12:00:00.000Z",
+      imageCid: f.records.get(first.id).value.image.ref.$link,
+      cid: first.cid, uri: first.uri },
+  ]);
+  assert.deepEqual(f.calls.map((call) => call.method), ["listRecords"]);
+});
+
+test("summaries follow the pagination cursor", async () => {
+  const f = fixture({ pageSize: 2 });
+  for (let i = 0; i < 5; i++) await f.store.saveDraft(drawing());
+  f.calls.length = 0;
+  const { drawings } = await f.store.listDraftSummaries();
+  assert.equal(drawings.length, 5);
+  assert.equal(f.calls.filter((call) => call.method === "listRecords").length, 3);
+});
+
+test("summaries skip and count damaged records instead of failing", async () => {
+  const f = fixture();
+  const good = await f.store.saveDraft({ ...drawing(), title: "Good" });
+  const bad = await f.store.saveDraft(drawing());
+  delete f.records.get(bad.id).value.title;
+  const { drawings, skippedCount } = await f.store.listDraftSummaries();
+  assert.deepEqual(drawings.map((item) => item.id), [good.id]);
+  assert.equal(skippedCount, 1);
+});
+
+test("summaries reject when the account changes during the list", async () => {
+  let f;
+  f = fixture({ intercept: ({ method }) => {
+    if (method === "listRecords") f.setDid("did:plc:other");
+  } });
+  await assert.rejects(f.store.listDraftSummaries(), /account changed/);
+});
+
+test("summaries reject when signed out, without a request", async () => {
+  const f = fixture();
+  f.setDid(null);
+  await assert.rejects(f.store.listDraftSummaries(), /Sign in/);
+  assert.equal(f.calls.length, 0);
+});
+
+test("a drawing image is the saved PNG blob, read with one request", async () => {
+  const f = fixture();
+  const saved = await f.store.saveDraft(drawing());
+  const imageCid = f.records.get(saved.id).value.image.ref.$link;
+  f.calls.length = 0;
+  const image = await f.store.loadDraftImage(imageCid);
+  assert.ok(image instanceof globalThis.Blob);
+  assert.deepEqual(JSON.parse(await image.text()).width, 25);
+  assert.deepEqual(f.calls.map((call) => call.method), ["getBlob"]);
+});
+
+test("a drawing image needs a PNG reference", async () => {
+  const f = fixture();
+  for (const imageCid of [undefined, "", 42]) {
+    await assert.rejects(f.store.loadDraftImage(imageCid), /image reference/);
+  }
+  assert.equal(f.calls.length, 0);
 });
 
 test("board-convert helpers require a valid title", async () => {

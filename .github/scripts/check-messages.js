@@ -21,6 +21,7 @@ if (process.exitCode === 1) {
   process.stdout.write(
     "\nExpected: type(scope): short description   (the scope is optional)\n" +
     "Example:  fix(scoring): prevent overflow on combo multiplier\n" +
+    'Git-generated Revert "…" headers may quote a valid commit header.\n' +
     `Types:    ${ALLOWED_TYPES.join(", ")}\n`,
   );
 }
