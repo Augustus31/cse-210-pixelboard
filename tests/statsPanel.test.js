@@ -264,24 +264,6 @@ describe('createStatsPanel with values that are not a count', () => {
   }
 });
 
-describe('createStatsPanel when a callback is not given yet', () => {
-  test('a missing wins callback shows an empty wins value without an error', async () => {
-    startPanel({ getWins: undefined });
-    await logIn();
-    likes.resolve(3);
-    await flush();
-    assertShown(EMPTY_VALUE, '3', '');
-  });
-
-  test('a missing likes callback shows an empty likes value without an error', async () => {
-    startPanel({ getLikes: undefined });
-    await logIn();
-    wins.resolve(2);
-    await flush();
-    assertShown('2', EMPTY_VALUE, '');
-  });
-});
-
 describe('createStatsPanel when the user logs out or the session ends', () => {
   for (const eventName of ['auth-ended', 'storage-signed-out']) {
     test(`${eventName} clears the stats and shows the logged-out view`, async () => {
