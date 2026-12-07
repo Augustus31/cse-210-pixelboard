@@ -7,6 +7,9 @@ import { createPdsImageStore } from '../pds/pdsImageStore.js';
 import { setSaveHandler } from '../../canvas/save.js';
 import { rgbaBoard } from '../pds/rgbaBoard.js';
 import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js';
+import {
+  getSubmitToken, sendSubmission, submissionMessage,
+} from '../../submission/submission.js';
 
 /**
  * @typedef {Object} EditorStorage
@@ -16,6 +19,8 @@ import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js'
  *   and does not make a copy
  * @property {(id: string) => void} forgetDeletedDrawing -
  *   After a gallery Delete: if the canvas belonged to this record, the next Save makes a new one
+ * @property {(drawing: {title: string}) => Promise<boolean>} submitDrawing - Saves the canvas,
+ *   then enters it in today's competition. Gives whether it was submitted.
  */
 
 /**
@@ -32,7 +37,9 @@ import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js'
  */
 export async function connectEditorStorage({ showStatus, askToReplace }) {
   const saveButton = document.getElementById('save-button');
+  const submitButton = document.getElementById('submit-button');
   saveButton.disabled = true;
+  if (submitButton) submitButton.disabled = true;
   try {
     const auth = await import('../../Oauth/oauthClient.js');
     await auth.initAuth();
@@ -53,9 +60,16 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
       return sameTitle.id;
     }
 
-    setSaveHandler(async ({ title } = {}) => {
-      if (saveButton.disabled) return false;
-      saveButton.disabled = true;
+    let isBusy = false;
+    function setBusy(busy) {
+      isBusy = busy;
+      saveButton.disabled = busy;
+      if (submitButton) submitButton.disabled = busy;
+    }
+
+    // Saves the canvas. Gives the saved drawing, or null when it was not saved
+    // (the message is shown).
+    async function saveCanvas(title) {
       showStatus('Saving to your PDS…');
       try {
         const did = auth.currentDid();
@@ -64,7 +78,7 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
         const id = await recordToWrite(did, drawing);
         if (id === false) {
           showStatus('Not saved. Change the title to save a new drawing.');
-          return false;
+          return null;
         }
         const result = id !== null
           ? await store.updateDraft(id, drawing) : await store.saveDraft(drawing);
@@ -73,23 +87,54 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
         const savedName = `“${result.title}”`;
         showStatus(id !== null
           ? `Replaced ${savedName} in your PDS.` : `Saved ${savedName} as a new drawing.`);
+        return result;
+      } catch (error) {
+        showStatus(error.message);
+        return null;
+      }
+    }
+
+    setSaveHandler(async ({ title } = {}) => {
+      if (isBusy) return false;
+      setBusy(true);
+      try {
+        return (await saveCanvas(title)) !== null;
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    // Saves the canvas first, so the submitted drawing is the one on the canvas,
+    // then enters it in today's competition (issue 28).
+    async function submitDrawing({ title } = {}) {
+      if (isBusy) return false;
+      setBusy(true);
+      try {
+        const drawing = await saveCanvas(title);
+        if (drawing === null) return false;
+        showStatus('Submitting to today’s prompt…');
+        const token = await getSubmitToken(auth.authFetch);
+        const result = await sendSubmission({ uri: drawing.uri, token });
+        showStatus(submissionMessage(result));
         return true;
       } catch (error) {
         showStatus(error.message);
         return false;
       } finally {
-        saveButton.disabled = false;
+        setBusy(false);
       }
-    });
+    }
     window.addEventListener('auth-ended', saved.forget);
     window.addEventListener('storage-signed-out', saved.forget);
-    saveButton.disabled = false;
+    setBusy(false);
 
     // The gallery opens drawings of the logged-in account only
     function rememberLoadedDrawing({ id, size, title }) {
       saved.remember({ id, size, title, did: auth.currentDid() });
     }
-    return { store, rememberLoadedDrawing, forgetDeletedDrawing: saved.forgetIfId };
+    return {
+      store, rememberLoadedDrawing, forgetDeletedDrawing: saved.forgetIfId, submitDrawing,
+    };
   } catch (error) {
     showStatus(`Could not connect PDS storage: ${error.message}`);
     return null;
