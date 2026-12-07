@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const schema = JSON.parse(
-  readFileSync(new URL("./lexicons/app/image-board.json", import.meta.url), "utf8")
+  readFileSync(new URL("../lexicons/app/image-board.json", import.meta.url), "utf8")
 );
 const record = schema.defs.main.record;
 
