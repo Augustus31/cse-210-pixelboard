@@ -6,9 +6,18 @@ A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a 
 
 Install [Node.js](https://nodejs.org) 24 or newer, then run:
 
+The repo has two npm projects: the frontend and the backend (Cloudflare worke)
+
 ```sh
 npm install
-npm run dev
+npm --prefix backend install
+```
+
+### Run the app
+```sh
+npm run build 
+cd backend 
+npx wrangler dev
 ```
 
 Open the local URL printed in the terminal. To create a production build, run `npm run build`; `npm run preview` serves that build locally. Run `npm test` to run the unit tests in `tests/`.

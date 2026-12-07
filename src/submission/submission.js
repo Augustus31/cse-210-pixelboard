@@ -5,7 +5,7 @@
  * @module submission/submission
  */
 
-/* These two values must be the same as in worker/src/lib/serviceAuth.js */
+/* These two values must be the same as in backend/src/lib/serviceAuth.js */
 export const SUBMIT_AUDIENCE = 'did:web:pixelboard.cloud';
 export const SUBMIT_METHOD = 'cloud.pixelboard.submit';
 
