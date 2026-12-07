@@ -368,3 +368,107 @@ describe("HttpError", () => {
 		await expect(submit(makeRequest(null), env.DB)).rejects.toBeInstanceOf(HttpError);
 	});
 });
+
+describe("pairing", () => {
+	const THIRD_DID = "did:plc:cccccccccccccccccccccccc";
+
+	/** The key of each account, so that several users can submit. */
+	function keyOf(did) {
+		return { [DID]: keypair, [OTHER_DID]: otherKeypair, [THIRD_DID]: p256Keypair }[did];
+	}
+
+	function mockUsers() {
+		mockNetwork({
+			directory: (url) => {
+				const did = url.pathname.slice(1);
+				return Response.json(didDocument(keyOf(did), did));
+			},
+		});
+	}
+
+	async function postAs(did) {
+		const token = await makeToken({ iss: did, key: keyOf(did) });
+		return post(token, { uri: URI.replace(DID, did) });
+	}
+
+	async function allPairings() {
+		return (await env.DB.prepare("SELECT * FROM pairings").all()).results;
+	}
+
+	it("pairs a new submission with the one that waits", async () => {
+		mockUsers();
+		const first = await postAs(DID);
+		const second = await postAs(OTHER_DID);
+
+		expect(first.body.status).toBe("waiting");
+		expect(second).toMatchObject({ status: 201, body: { status: "paired" } });
+		const [one, two] = await allRows();
+		expect(await allPairings()).toMatchObject([
+			{ submission_one_id: one.id, submission_two_id: two.id, done: 0, post: null },
+		]);
+
+		// The first user now sees the pairing too
+		expect((await postAs(DID)).body.status).toBe("paired");
+		expect(await allPairings()).toHaveLength(1);
+	});
+
+	it("leaves the next submission waiting", async () => {
+		mockUsers();
+		await postAs(DID);
+		await postAs(OTHER_DID);
+		const third = await postAs(THIRD_DID);
+		expect(third.body.status).toBe("waiting");
+		expect(await allPairings()).toHaveLength(1);
+	});
+
+	it("does not pair with a submission of another day", async () => {
+		mockUsers();
+		await addSubmission(env.DB, {
+			did: OTHER_DID,
+			uri: URI.replace(DID, OTHER_DID),
+			theme: "Space",
+			themeDate: "2026-01-01",
+		});
+		expect((await postAs(DID)).body.status).toBe("waiting");
+		expect(await allPairings()).toHaveLength(0);
+	});
+
+	it("pairs a waiting submission when it is sent again", async () => {
+		mockUsers();
+		await postAs(DID);
+		// Added by other code, without a pairing
+		await addSubmission(env.DB, {
+			did: OTHER_DID,
+			uri: URI.replace(DID, OTHER_DID),
+			theme: themeForDate(),
+			themeDate: TODAY(),
+		});
+		const again = await postAs(DID);
+		expect(again).toMatchObject({ status: 200, body: { status: "paired" } });
+		expect(await allPairings()).toHaveLength(1);
+	});
+
+	it("puts no submission in two pairings when users submit at once", async () => {
+		mockUsers();
+		const results = await Promise.all([DID, OTHER_DID, THIRD_DID].map(postAs));
+		expect(results.map(({ status }) => status)).toEqual([201, 201, 201]);
+
+		// An answer shows the state when it was sent: a waiting submission can be paired after it
+		const pairings = await allPairings();
+		expect(pairings).toHaveLength(1);
+		const { submission_one_id: one, submission_two_id: two } = pairings[0];
+		expect(one).not.toBe(two);
+		expect(results.filter(({ body }) => body.status === "paired")).not.toHaveLength(0);
+	});
+});
+
+describe("GET /.well-known/did.json", () => {
+	it("describes the DID that the tokens are for", async () => {
+		const response = await SELF.fetch("http://example.com/.well-known/did.json");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			id: AUDIENCE,
+			service: [{ id: "#pixelboard_api", serviceEndpoint: "https://pixelboard.cloud" }],
+		});
+	});
+});

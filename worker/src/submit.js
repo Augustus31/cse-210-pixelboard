@@ -1,5 +1,6 @@
 import { getBoard, parseBoardUri } from './lib/boards.js';
 import { HttpError } from './lib/httpError.js';
+import { pairSubmission } from './lib/pairings.js';
 import { authenticate, SUBMIT_METHOD } from './lib/serviceAuth.js';
 import { addSubmission, findSubmission } from './lib/submissions.js';
 import { themeForDate } from './lib/themes.js';
@@ -22,7 +23,7 @@ export async function submit(request, db, date = new Date()) {
 	// The UTC date, as in the theme_date column
 	const themeDate = date.toISOString().slice(0, 10);
 	const existing = await findSubmission(db, account.did, themeDate);
-	if (existing !== null) return useExisting(existing, uri);
+	if (existing !== null) return useExisting(db, existing, uri);
 
 	await getBoard(account, rkey);
 	const isNew = await addSubmission(db, {
@@ -33,15 +34,25 @@ export async function submit(request, db, date = new Date()) {
 	});
 	// When nothing was added, another request of this user was faster
 	const submission = await findSubmission(db, account.did, themeDate);
-	if (!isNew) return useExisting(submission, uri);
+	if (!isNew) return useExisting(db, submission, uri);
 
-	// Pairing (issue 27) goes here: try to match the new submission with a waiting one.
-	return { isNew, submission };
+	return { isNew, submission: await tryToPair(db, submission) };
 }
 
-function useExisting(submission, uri) {
+async function useExisting(db, submission, uri) {
 	if (submission.board_uri !== uri) {
 		throw new HttpError(409, 'You already submitted another drawing today.');
 	}
-	return { isNew: false, submission };
+	// A submit again can pair a submission that is still waiting
+	return { isNew: false, submission: await tryToPair(db, submission) };
+}
+
+/**
+ * Pairs a waiting submission if another one waits on the same day.
+ * @returns {Promise<Object>} The submission, with `paired` up to date
+ */
+async function tryToPair(db, submission) {
+	if (submission.paired) return submission;
+	const isPaired = await pairSubmission(db, submission);
+	return isPaired ? { ...submission, paired: 1 } : submission;
 }

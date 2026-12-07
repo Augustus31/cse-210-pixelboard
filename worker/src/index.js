@@ -8,6 +8,7 @@
  * Learn more at https://developers.cloudflare.com/workers/
  */
 
+import { getDidDocument } from './lib/didDocument.js';
 import { getTheme, postSubmission } from './routes.js';
 
 export default {
@@ -19,6 +20,9 @@ export default {
 		}
 		if (request.method === 'POST' && pathname === '/api/submissions') {
 			return postSubmission(request, env);
+		}
+		if (request.method === 'GET' && pathname === '/.well-known/did.json') {
+			return getDidDocument();
 		}
 		return Response.json({ error: 'Not found'}, { status: 404 });
 
