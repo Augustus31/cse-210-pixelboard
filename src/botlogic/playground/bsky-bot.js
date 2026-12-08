@@ -85,7 +85,9 @@ async function createPost(image1Path,image2Path,theme) {
     const blobRef2 = uploadResult2.data.blob;
 
     const response = await agent.post({
-        text: `Theme: ${theme}\n\nWhich image is better? Like the reply 1 or 2 to vote!\nWant to draw go to pixelboard.cloud`,
+        text: `Theme: ${theme}
+        \nWhich image is better? Like the reply 1 or 2 to vote!
+        \nWant to draw go to pixelboard.cloud`,
 
         embed: {
             $type: 'app.bsky.embed.images',
