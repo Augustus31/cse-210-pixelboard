@@ -12,7 +12,7 @@ export default defineConfig([
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
-      globals: globals.browser,
+      globals: {...globals.browser, ...globals.node},
     },
     rules: {
       camelcase: ["error", { properties: "never" }],

@@ -3,11 +3,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	plugins: [
-		cloudflareTest({
+		cloudflareTest(async () => ({
 			wrangler: { configPath: "./wrangler.jsonc" },
-      miniflare: {
-        bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations")}
-			}
-		}),
+			miniflare: {
+				// The tests use this to create the database tables
+				bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") },
+			},
+		})),
 	],
 });
