@@ -1021,26 +1021,6 @@ body {
   background: repeating-linear-gradient(-45deg, white 0 10px, var(--paper) 10px 20px);
 }
 
-/* The prompt text keeps the layout of the bar, and Submit follows it */
-.prompt-line {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-}
-
-.submit-button {
-  flex: none;
-  height: 30px;
-  padding: 0 10px;
-}
-
-/* Submit sends the canvas, so it shows only with the editor, not in the gallery */
-body:has(#editor-view[hidden]) .submit-button {
-  display: none;
-}
-
 /* The fixed label, written by hand */
 .prompt-label {
   flex: none;
