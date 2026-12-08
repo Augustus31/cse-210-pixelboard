@@ -9,6 +9,12 @@
   </head>
   <body>
     <canvas id="splatter-bg" aria-hidden="true"></canvas>
+    <div class="page-stack">
+    <aside id="stats-panel" class="stats-panel" aria-label="Your stats">
+      <span class="stats-item">Wins <strong id="stats-wins" class="stats-value">–</strong></span>
+      <span class="stats-item">Likes <strong id="stats-likes" class="stats-value">–</strong></span>
+      <span id="stats-message" class="stats-message" role="status"></span>
+    </aside>
     <div class="frame">
       <header class="site-header">
         <a id="brand" class="brand" href="./">Pixelboard</a>
@@ -147,9 +153,11 @@
         <div id="gallery-status" class="status-row" role="status"></div>
       </main>
     </div>
+    </div>
     <script type="module">
       import { startSplatter } from './src/background/splatter.js';
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
+      import { createStatsPanel, getWins, getLikes } from './src/stats/main.js';
       import { beginStep, endStep } from './src/canvas/history.js';
       import { save, savePng } from './src/canvas/save.js';
       import { connectEditorStorage } from './src/storage/editor/editorStorage.js';
@@ -218,6 +226,15 @@
           try { await signOut(); }
           finally { window.dispatchEvent(new Event('storage-signed-out')); }
         },
+      });
+
+      createStatsPanel({
+        winsValue: document.getElementById('stats-wins'),
+        likesValue: document.getElementById('stats-likes'),
+        message: document.getElementById('stats-message'),
+        initAuth,
+        getWins,
+        getLikes,
       });
 
 
