@@ -10,6 +10,7 @@
 
 import { getDidDocument } from './lib/didDocument.js';
 import { getTheme, getStats, postSubmission } from './routes.js';
+import { runScheduledJobs } from './lib/cron.js';
 
 const STATS_ROUTE = new URLPattern({ pathname: '/api/users/:did/stats' });
 
@@ -35,7 +36,7 @@ export default {
 		return Response.json({ error: 'Not found'}, { status: 404 });
 
 	},
-  async scheduled() {
-    console.log("processed cron jobs");
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runScheduledJobs(env))
 	}
 };

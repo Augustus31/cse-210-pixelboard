@@ -1,5 +1,6 @@
+import { getVoteCounts } from './votes.js';
 export const VOTING_HOURS = 24;
-export const MAX_PAIRINGS_PER_RUN = 15;
+export const MAX_PAIRINGS_PER_RUN = 10
 
 export async function runScheduledJobs(env) {
   try {
@@ -12,7 +13,7 @@ export async function runScheduledJobs(env) {
 
 
 export async function findFinishedPairings(env) {
-  const obj = await env.DB.prepare(`
+  const { results } = await env.DB.prepare(`
     SELECT p.id, p.post,
            s1.id AS one_id, s1.user_did AS one_did,
            s2.id AS two_id, s2.user_did AS two_did
@@ -25,19 +26,14 @@ export async function findFinishedPairings(env) {
     ORDER BY p.paired_at
     LIMIT ?
   `).bind(`+${VOTING_HOURS} hours`, MAX_PAIRINGS_PER_RUN).all();
-  if (!obj.success) {
-    console.error('something went wrong: ', obj.error);
-    return null
-  };
-  return obj.results
+  return results;
 }
 
 export async function closeFinishedPairings(env) {
   const pairings = await findFinishedPairings(env)
-  if (!pairings) return;
   for (const pairing of pairings) {
     try {
-      await closePairings(pairing)
+      await closePairings(env, pairing)
     } catch (err) {
       console.error(err);
     }
@@ -45,15 +41,10 @@ export async function closeFinishedPairings(env) {
 }
 
 export async function closePairings(env, pairing) {
-  const votes = await getPairingVotess(pairing.post) 
-  const { votesOne, votesTwo } = countVotes(votes, pairrings);
+  const { votesOne, votesTwo } = await getVoteCounts(pairing.post, env.BOT_DID)
   const result = pickWinner(pairing, votesOne, votesTwo);
   await recordResult(env, pairing, result);
   console.log(`Closed pairing ${pairing.id}: ${votesOne}-${votesTwo}`);
-}
-
-function countVotes(votes, pairing) {
-  throw new Error('countVotes not implemented');
 }
 
 export function pickWinner(pairing, votesOne, votesTwo) {
@@ -63,7 +54,7 @@ export function pickWinner(pairing, votesOne, votesTwo) {
   if (votesTwo > votesOne) {
     return { winnerId: pairing.two_id, winnerDid: pairing.two_did, loserDid: pairing.one_did };
   }
-  return { winnerId: null, winnerDid: null, loserDid: null }; 
+  return { winnerId: null, winnerDid: null, loserDid: null };
 }
 
 async function recordResult(env, pairing, {winnerId, winnerDid, loserDid}) {
@@ -73,7 +64,7 @@ async function recordResult(env, pairing, {winnerId, winnerDid, loserDid}) {
     RETURNING id
   `).bind(winnerId, pairing.id).first();
   if (!claimed) return;
-  
+
   if (!winnerDid) return; // in case of tie
   await env.DB.batch([
     env.DB.prepare(`
@@ -86,12 +77,3 @@ async function recordResult(env, pairing, {winnerId, winnerDid, loserDid}) {
     `).bind(loserDid),
   ]);
 }
-
-
-
-
-
-
-
-
-
