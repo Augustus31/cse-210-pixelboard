@@ -1,9 +1,26 @@
 import { HttpError } from './lib/httpError.js';
 import { themeForDate } from './lib/themes.js';
+import { getUserStats } from './lib/stats.js';
 import { submit } from './submit.js';
+import { isValidDid } from '@atproto/syntax';
 
 export function getTheme() {
 	return Response.json({ theme: themeForDate() });
+}
+
+export async function getStats(env, encodedDid) {
+  let did;
+  try {
+    did = decodeURIComponent(encodedDid);
+  } catch {
+    return Response.json({ error: 'Invalid DID' }, { status: 400 });
+  }
+
+	if (!isValidDid(did)) {
+		return Response.json({ error: 'Invalid DID' }, { status: 400 });
+	}
+	const stats = await getUserStats(env.DB, did);
+	return Response.json(stats);
 }
 
 export async function postSubmission(request, env) {

@@ -10,13 +10,14 @@
 		"test": "vitest"
 	},
 	"dependencies": {
-		"@atproto/crypto": "^0.5.9"
+		"@atproto/crypto": "^0.5.9",
+		"@atproto/syntax": "^0.8.0"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.4.3",
 		"vitest": "^5.1.2",
 		"wrangler": "^4",
 		"@atproto/api": "^0.32.11",
-    	"dotenv": "^18.0.10"
+		"dotenv": "^18.0.10"
 	}
 }
