@@ -12,5 +12,8 @@
 		"@cloudflare/vitest-plugin": "^1.4.3",
 		"vitest": "^5.1.2",
 		"wrangler": "^4"
+	},
+	"dependencies": {
+		"@atproto/syntax": "^0.8.0"
 	}
 }
