@@ -2,10 +2,12 @@ import {
   applyD1Migrations, createExecutionContext, createScheduledController, env,
   waitOnExecutionContext,
 } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index.js';
 import { MAX_WAITING_PER_RUN, pairWaitingSubmissions } from '../src/lib/pairingCron.js';
 import { pairSubmission } from '../src/lib/pairings.js';
+
+vi.mock('../src/lib/postPairings.js', () => ({ postPendingPairings: vi.fn(async () => 0) }));
 
 const DATE = new Date('2026-12-07T00:01:00Z');
 const DAY = '2026-12-07';
