@@ -44,6 +44,54 @@ export async function closeFinishedPairings(env) {
   }
 }
 
-export async function closePairings() {
-  print("does nothing")
+export async function closePairings(env, pairing) {
+  const votes = await getPairingVotess(pairing.post) 
+  const { votesOne, votesTwo } = countVotes(votes, pairrings);
+  const result = pickWinner(pairing, votesOne, votesTwo);
+  await recordResult(env, pairing, result);
+  console.log(`Closed pairing ${pairing.id}: ${votesOne}-${votesTwo}`);
 }
+
+function countVotes(votes, pairing) {
+  throw new Error('countVotes not implemented');
+}
+
+export function pickWinner(pairing, votesOne, votesTwo) {
+   if (votesOne > votesTwo) {
+    return { winnerId: pairing.one_id, winnerDid: pairing.one_did, loserDid: pairing.two_did };
+  }
+  if (votesTwo > votesOne) {
+    return { winnerId: pairing.two_id, winnerDid: pairing.two_did, loserDid: pairing.one_did };
+  }
+  return { winnerId: null, winnerDid: null, loserDid: null }; 
+}
+
+async function recordResult(env, pairing, {winnerId, winnerDid, loserDid}) {
+  const claimed = await env.DB.prepare(`
+    UPDATE pairings SET done = 1, winner_submission_id = ?
+    WHERE id = ? AND done = 0
+    RETURNING id
+  `).bind(winnerId, pairing.id).first();
+  if (!claimed) return;
+  
+  if (!winnerDid) return; // in case of tie
+  await env.DB.batch([
+    env.DB.prepare(`
+      INSERT INTO userstats (user_did, wins) VALUES (?, 1)
+      ON CONFLICT (user_did) DO UPDATE SET wins = wins + 1
+    `).bind(winnerDid),
+    env.DB.prepare(`
+      INSERT INTO userstats (user_did, losses) VALUES (?, 1)
+      ON CONFLICT (user_did) DO UPDATE SET losses = losses + 1
+    `).bind(loserDid),
+  ]);
+}
+
+
+
+
+
+
+
+
+
