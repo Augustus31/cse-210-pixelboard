@@ -7,9 +7,9 @@ import process from 'node:process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const workerDir = fileURLToPath(new URL('../worker/', import.meta.url));
+const workerDir = fileURLToPath(new URL('../backend/', import.meta.url));
 const wranglerPath = join(workerDir, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-const skip = !existsSync(wranglerPath) && 'Install the dependencies in worker/ to test D1';
+const skip = !existsSync(wranglerPath) && 'Install the dependencies in backend/ to test D1';
 
 test('local D1 records a match and clears all game tables', { skip }, (t) => {
   const tempRoot = realpathSync(tmpdir());
@@ -99,7 +99,7 @@ test('local D1 records a match and clears all game tables', { skip }, (t) => {
 });
 
 /*
- * Example: add sample submissions to the development database in worker/.wrangler/state.
+ * Example: add sample submissions to the development database in backend/.wrangler/state.
  * Apply the local migrations first. With --local alone, Wrangler uses that default directory.
  * These rows persist after the script exits.
 

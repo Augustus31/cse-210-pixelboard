@@ -1,14 +1,27 @@
 import { getVoteCounts } from './votes.js';
+import { pairWaitingSubmissions } from './pairingCron.js';
+import { postPendingPairings } from './postPairings.js';
 export const VOTING_HOURS = 24;
 export const MAX_PAIRINGS_PER_RUN = 10
 
-export async function runScheduledJobs(env) {
+export async function runScheduledJobs(env, scheduledTime=Date.now()) {
   try {
-    await closeFinishedPairings(env);
+    await pairWaitingSubmissions(env.DB, new Date(scheduledTime));
     // one more
   } catch (error) {
-    console.error('something went wrong: ', error)
+    console.error('Pairing Failed: ', error)
   }
+  try {
+      await postPendingPairings(env);
+    } catch (error) {
+      console.error('Posting failed:', error);
+    }
+
+    try {
+      await closeFinishedPairings(env);
+    } catch (error) {
+      console.error('Closing pairings failed:', error);
+    }
 }
 
 

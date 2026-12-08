@@ -1,7 +1,7 @@
-import { env } from "cloudflare:test";
-
+import { applyD1Migrations, env } from "cloudflare:test";
 // empties database between test runs
 export async function clearDatabase() {
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 	await env.DB.batch([
 		env.DB.prepare("DELETE FROM userstats"),
 		env.DB.prepare("DELETE FROM pairings"),
