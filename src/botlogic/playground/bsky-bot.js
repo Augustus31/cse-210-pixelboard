@@ -85,7 +85,7 @@ async function createPost(image1Path,image2Path,theme) {
     const blobRef2 = uploadResult2.data.blob;
 
     const response = await agent.post({
-        text: `Theme: ${theme}\n\nWhich image is better? Comment 1 or 2 to vote!`,
+        text: `Theme: ${theme}\n\nWhich image is better? Like the reply 1 or 2 to vote!\nWant to draw go to pixelboard.cloud`,
 
         embed: {
             $type: 'app.bsky.embed.images',
@@ -113,14 +113,14 @@ async function createPost(image1Path,image2Path,theme) {
 async function main() {
     await login();
 
-    // const post = await createPost(
-    //     './Kirby.png',
-    //     './Tree.png',
-    //     'Favorite Artwork'
-    // );
+    const post = await createPost(
+        './Kirby.png',
+        './Tree.png',
+        'Favorite Artwork'
+    );
 
-    // const votingReplies = await createVotingReplies(post.uri,post.cid);
-    // console.log(votingReplies.vote1Uri,votingReplies.vote2Uri);
+    const votingReplies = await createVotingReplies(post.uri,post.cid);
+    console.log(votingReplies.vote1Uri,votingReplies.vote2Uri);
     //const userVotes = await getUserVotes(votingReplies.vote1Uri,votingReplies.vote2Uri);
     const userVotes = await getUserVotes('at://did:plc:nxbmlcipyieksnpxiatmyhx6/app.bsky.feed.post/3n443x5bkca2c','at://did:plc:nxbmlcipyieksnpxiatmyhx6/app.bsky.feed.post/3n443x5d4gg26');
     console.log(userVotes);
