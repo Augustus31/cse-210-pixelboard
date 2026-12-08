@@ -7,6 +7,9 @@ import { AUDIENCE, SUBMIT_METHOD } from "../src/lib/serviceAuth.js";
 import { addSubmission } from "../src/lib/submissions.js";
 import { themeForDate } from "../src/lib/themes.js";
 import { submit } from "../src/submit.js";
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+
+vi.mock("../src/lib/postPairings.js", () => ({ postPendingPairings: vi.fn(async () => 0) }));
 
 const DID = "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER_DID = "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb";
@@ -76,7 +79,9 @@ function makeRequest(token, body = { uri: URI }) {
 }
 
 async function post(token, body) {
-	const response = await worker.fetch(makeRequest(token, body), env);
+  const ctx = createExecutionContext();
+	const response = await worker.fetch(makeRequest(token, body), env, ctx);
+	await waitOnExecutionContext(ctx);
 	return { status: response.status, body: await response.json() };
 }
 

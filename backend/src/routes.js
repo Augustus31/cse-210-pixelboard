@@ -1,14 +1,40 @@
 import { HttpError } from './lib/httpError.js';
 import { themeForDate } from './lib/themes.js';
+import { getUserStats } from './lib/stats.js';
 import { submit } from './submit.js';
+import { isValidDid } from '@atproto/syntax';
+import { postPendingPairings } from './lib/postPairings.js';
 
 export function getTheme() {
 	return Response.json({ theme: themeForDate() });
 }
 
-export async function postSubmission(request, env) {
+export async function getStats(env, encodedDid) {
+  let did;
+  try {
+    did = decodeURIComponent(encodedDid);
+  } catch {
+    return Response.json({ error: 'Invalid DID' }, { status: 400 });
+  }
+
+	if (!isValidDid(did)) {
+		return Response.json({ error: 'Invalid DID' }, { status: 400 });
+	}
+	const stats = await getUserStats(env.DB, did);
+	return Response.json(stats);
+}
+
+export async function postSubmission(request, env, ctx) {
 	try {
 		const { isNew, submission } = await submit(request, env.DB);
+    try {
+      if (submission.paired) {
+        ctx.waitUntil(postPendingPairings(env, { submissionId: submission.id }));
+      }
+    } catch (error) {
+      console.error(`Game posting failed: ${error.message}`);
+    }
+
 		const body = {
 			uri: submission.board_uri,
 			theme: submission.theme,

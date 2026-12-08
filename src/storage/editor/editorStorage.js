@@ -1,10 +1,9 @@
 /**
- * Connects the editor's Save button and the gallery to the drawing store in the user's PDS.
+ * Connects the editor's Submit button and the gallery to the drawing store in the user's PDS.
  * @module storage/editor/editorStorage
  */
 import { readEditorDrawing } from './editorDrawing.js';
 import { createPdsImageStore } from '../pds/pdsImageStore.js';
-import { setSaveHandler } from '../../canvas/save.js';
 import { rgbaBoard } from '../pds/rgbaBoard.js';
 import { createSavedDrawing, findSameTitle, saveTitle } from './savedDrawing.js';
 import {
@@ -24,7 +23,7 @@ import {
  */
 
 /**
- * Connects the existing Save button to the signed-in user's PDS.
+ * Connects the Submit button to the user's PDS: Submit saves the drawing, then submits it.
  * A new title makes a new record. A saved drawing with the same title is replaced only after
  * the user says yes; the record of the canvas (from the last Save or a gallery Load) is
  * replaced first when several drawings have the title.
@@ -32,14 +31,12 @@ import {
  * @param {Function} options.showStatus - Shows saving progress and readable errors.
  * @param {(title: string) => Promise<boolean>} options.askToReplace - Asks if Save may replace
  *   the saved drawing with this title.
- * @returns {Promise<EditorStorage|null>} Resolves after the Save button is connected,
+ * @returns {Promise<EditorStorage|null>} Resolves after the Submit button is connected,
  *   or to null when the PDS storage could not connect.
  */
 export async function connectEditorStorage({ showStatus, askToReplace }) {
-  const saveButton = document.getElementById('save-button');
   const submitButton = document.getElementById('submit-button');
-  saveButton.disabled = true;
-  if (submitButton) submitButton.disabled = true;
+  submitButton.disabled = true;
   try {
     const auth = await import('../../Oauth/oauthClient.js');
     await auth.initAuth();
@@ -63,8 +60,7 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
     let isBusy = false;
     function setBusy(busy) {
       isBusy = busy;
-      saveButton.disabled = busy;
-      if (submitButton) submitButton.disabled = busy;
+      submitButton.disabled = busy;
     }
 
     // Saves the canvas. Gives the saved drawing, or null when it was not saved
@@ -94,16 +90,6 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
       }
     }
 
-    setSaveHandler(async ({ title } = {}) => {
-      if (isBusy) return false;
-      setBusy(true);
-      try {
-        return (await saveCanvas(title)) !== null;
-      } finally {
-        setBusy(false);
-      }
-    });
-
     // Saves the canvas first, so the submitted drawing is the one on the canvas,
     // then enters it in today's competition (issue 28).
     async function submitDrawing({ title } = {}) {
@@ -113,10 +99,16 @@ export async function connectEditorStorage({ showStatus, askToReplace }) {
         const drawing = await saveCanvas(title);
         if (drawing === null) return false;
         showStatus('Submitting to today’s prompt…');
-        const token = await getSubmitToken(auth.authFetch);
-        const result = await sendSubmission({ uri: drawing.uri, token });
-        showStatus(submissionMessage(result));
-        return true;
+        try {
+          const token = await getSubmitToken(auth.authFetch);
+          const result = await sendSubmission({ uri: drawing.uri, token });
+          showStatus(submissionMessage(result));
+          return true;
+        } catch (error) {
+          // The drawing is saved even when the submission fails, so say both
+          showStatus(`Saved “${drawing.title}” to your gallery. Not submitted: ${error.message}`);
+          return false;
+        }
       } catch (error) {
         showStatus(error.message);
         return false;

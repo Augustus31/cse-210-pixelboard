@@ -6,9 +6,16 @@
     <meta name="theme-color" content="#f4f4f2" />
     <title>Pixelboard</title>
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
   </head>
   <body>
     <canvas id="splatter-bg" aria-hidden="true"></canvas>
+    <div class="page-stack">
+    <aside id="stats-panel" class="stats-panel" aria-label="Your stats">
+      <span class="stats-item">Wins <strong id="stats-wins" class="stats-value">–</strong></span>
+      <span class="stats-item">Likes <strong id="stats-likes" class="stats-value">–</strong></span>
+      <span id="stats-message" class="stats-message" role="status"></span>
+    </aside>
     <div class="frame">
       <header class="site-header">
         <a id="brand" class="brand" href="./">Pixelboard</a>
@@ -32,20 +39,10 @@
           </div>
         </nav>
       </header>
-      <div id="drawing-prompt" class="drawing-prompt">
-        <p class="prompt-line" aria-live="polite">
-          <span class="prompt-label">Today's prompt: </span>
-          <strong id="prompt-text" class="prompt-text">…</strong>
-        </p>
-        <button id="submit-button" class="button primary submit-button" type="button"
-          title="Save the drawing and submit it to today's prompt">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
-            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 18V3M4 3h11l-2.5 3.5L15 10H4"/>
-          </svg>
-          <span>Submit</span>
-        </button>
-      </div>
+      <p id="drawing-prompt" class="drawing-prompt" aria-live="polite">
+        <span class="prompt-label">Today's prompt: </span>
+        <strong id="prompt-text" class="prompt-text">…</strong>
+      </p>
       <main id="editor-view" class="page-body">
         <section class="editor" aria-label="Drawing workspace">
           <div class="title-row">
@@ -68,12 +65,13 @@
               </div>
             </div>
             <div class="save-picker">
-              <button id="save-button" class="button title-button" type="button" aria-label="Save">
+              <button id="submit-button" class="button primary title-button" type="button"
+                title="Save the drawing and submit it to today's prompt">
                 <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+                  <path d="M4 18V3M4 3h11l-2.5 3.5L15 10H4"/>
                 </svg>
-                <span class="title-button-text">Save</span>
+                <span class="title-button-text">Submit</span>
               </button>
               <div id="replace-confirm" class="popover size-confirm" role="alertdialog"
                 aria-labelledby="replace-confirm-text" hidden>
@@ -147,11 +145,13 @@
         <div id="gallery-status" class="status-row" role="status"></div>
       </main>
     </div>
+    </div>
     <script type="module">
       import { startSplatter } from './src/background/splatter.js';
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
+      import { createStatsPanel, getWins, getLikes } from './src/stats/main.js';
       import { beginStep, endStep } from './src/canvas/history.js';
-      import { save, savePng } from './src/canvas/save.js';
+      import { savePng } from './src/canvas/save.js';
       import { connectEditorStorage } from './src/storage/editor/editorStorage.js';
       import { createReplaceConfirm } from './src/storage/editor/UI/replaceConfirmUI.js';
       import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
@@ -218,6 +218,15 @@
           try { await signOut(); }
           finally { window.dispatchEvent(new Event('storage-signed-out')); }
         },
+      });
+
+      createStatsPanel({
+        winsValue: document.getElementById('stats-wins'),
+        likesValue: document.getElementById('stats-likes'),
+        message: document.getElementById('stats-message'),
+        initAuth,
+        getWins,
+        getLikes,
       });
 
 
@@ -306,9 +315,6 @@
         acceptButton: document.getElementById('replace-accept'),
       });
       const editorStorage = connectEditorStorage({ showStatus, askToReplace: replaceConfirm.ask });
-      document.getElementById('save-button').addEventListener('click', () => {
-        save({ title: titleInput.value }).catch((error) => showStatus(error.message));
-      });
       // Submit saves the drawing, then enters it in today's prompt
       document.getElementById('submit-button').addEventListener('click', async () => {
         const storage = await editorStorage;

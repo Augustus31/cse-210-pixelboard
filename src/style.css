@@ -1021,26 +1021,6 @@ body {
   background: repeating-linear-gradient(-45deg, white 0 10px, var(--paper) 10px 20px);
 }
 
-/* The prompt text keeps the layout of the bar, and Submit follows it */
-.prompt-line {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-}
-
-.submit-button {
-  flex: none;
-  height: 30px;
-  padding: 0 10px;
-}
-
-/* Submit sends the canvas, so it shows only with the editor, not in the gallery */
-body:has(#editor-view[hidden]) .submit-button {
-  display: none;
-}
-
 /* The fixed label, written by hand */
 .prompt-label {
   flex: none;
@@ -1069,4 +1049,45 @@ body:has(#editor-view[hidden]) .submit-button {
   font-weight: 700;
   line-height: 1;
   transform: rotate(-2deg);
+}
+
+/* --- Stats box --- */
+
+/* The stats box above the frame, and the frame. The stack is in the middle of the window,
+   in place of the frame. */
+.page-stack {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* A small box with the same line as the frame. It is always there, also before login,
+   so the frame does not move when the user logs in. */
+.stats-panel {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  padding: 6px 16px;
+  background: white;
+  border: 2px solid var(--line);
+  font-family: var(--hand);
+  font-size: 17px;
+}
+
+.stats-value {
+  margin-left: 4px;
+  font-size: 20px;
+}
+
+/* An empty message takes no room */
+.stats-message:empty {
+  display: none;
+}
+
+.stats-message {
+  font-size: 15px;
+  color: var(--muted);
 }
