@@ -9,3 +9,4 @@ dist/
 *.swp
 tags
 src/botlogic/playground/example.env
+backend/src/.env.example

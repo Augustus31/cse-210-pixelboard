@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { AtpAgent } from '@atproto/api';
+import { AtpAgent,RichText } from '@atproto/api';
 import { readFile } from 'fs/promises';
 
 const agent = new AtpAgent({
@@ -33,8 +33,6 @@ async function login() {
  * }>} URIs and CIDs identifying the main post and voting replies.
  */
 export async function createVotingPost(image1Path, image2Path, theme) {
-    await login();
-
     const post = await createPost(image1Path, image2Path, theme);
 
     const votingReplies = await createVotingReplies(post.uri, post.cid);
@@ -130,11 +128,17 @@ async function createPost(image1Path,image2Path,theme) {
     });
 
     const blobRef2 = uploadResult2.data.blob;
-
-    const response = await agent.post({
+    const rt = new RichText({
         text: `Theme: ${theme}
         \nWhich image is better? Like the reply 1 or 2 to vote!
-        \nWant to draw go to pixelboard.cloud`,
+        \nWant to draw go to https://pixelboard.cloud`
+    });
+
+    await rt.detectFacets(agent);
+
+    const response = await agent.post({
+        text: rt.text,
+        facets: rt.facets,
 
         embed: {
             $type: 'app.bsky.embed.images',
