@@ -1,4 +1,4 @@
-import { getVoteCounts } from './votes.js';
+import { getVoteCounts } from '../bsky-bot.js';
 import { pairWaitingSubmissions } from './pairingCron.js';
 import { postPendingPairings } from './postPairings.js';
 export const VOTING_HOURS = 24;
