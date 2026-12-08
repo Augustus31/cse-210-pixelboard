@@ -9,6 +9,9 @@
 		"start": "wrangler dev",
 		"test": "vitest"
 	},
+	"dependencies": {
+		"@atproto/crypto": "^0.5.9"
+	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.4.3",
 		"vitest": "^5.1.2",

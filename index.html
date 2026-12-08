@@ -64,12 +64,13 @@
               </div>
             </div>
             <div class="save-picker">
-              <button id="save-button" class="button title-button" type="button" aria-label="Save">
+              <button id="submit-button" class="button primary title-button" type="button"
+                title="Save the drawing and submit it to today's prompt">
                 <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor"
                   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 3h11l3 3v11H3Z"/><path d="M6 3v4h7V3M6 17v-6h8v6"/>
+                  <path d="M4 18V3M4 3h11l-2.5 3.5L15 10H4"/>
                 </svg>
-                <span class="title-button-text">Save</span>
+                <span class="title-button-text">Submit</span>
               </button>
               <div id="replace-confirm" class="popover size-confirm" role="alertdialog"
                 aria-labelledby="replace-confirm-text" hidden>
@@ -149,7 +150,7 @@
       import { createAccountMenu, initAuth, signIn, signOut } from './src/Oauth/main.js';
       import { createStatsPanel, getWins, getLikes } from './src/stats/main.js';
       import { beginStep, endStep } from './src/canvas/history.js';
-      import { save, savePng } from './src/canvas/save.js';
+      import { savePng } from './src/canvas/save.js';
       import { connectEditorStorage } from './src/storage/editor/editorStorage.js';
       import { createReplaceConfirm } from './src/storage/editor/UI/replaceConfirmUI.js';
       import { keepDrawing, forgetKeptDrawing, restoreDrawing } from './src/canvas/keepDrawing.js';
@@ -313,8 +314,14 @@
         acceptButton: document.getElementById('replace-accept'),
       });
       const editorStorage = connectEditorStorage({ showStatus, askToReplace: replaceConfirm.ask });
-      document.getElementById('save-button').addEventListener('click', () => {
-        save({ title: titleInput.value }).catch((error) => showStatus(error.message));
+      // Submit saves the drawing, then enters it in today's prompt
+      document.getElementById('submit-button').addEventListener('click', async () => {
+        const storage = await editorStorage;
+        if (storage === null) {
+          showStatus('PDS storage is not ready. Reload the page and try again.');
+          return;
+        }
+        storage.submitDrawing({ title: titleInput.value });
       });
 
       // The cell size on screen can have a half pixel. A PNG cell must be whole pixels,

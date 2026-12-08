@@ -8,14 +8,21 @@
  * Learn more at https://developers.cloudflare.com/workers/
  */
 
-import { getTheme } from './routes.js';
+import { getDidDocument } from './lib/didDocument.js';
+import { getTheme, postSubmission } from './routes.js';
 
 export default {
-	async fetch(request) {
+	async fetch(request, env) {
 		const { pathname } = new URL(request.url);
 
 		if (request.method === 'GET' && pathname === '/api/theme') {
 			return getTheme();
+		}
+		if (request.method === 'POST' && pathname === '/api/submissions') {
+			return postSubmission(request, env);
+		}
+		if (request.method === 'GET' && pathname === '/.well-known/did.json') {
+			return getDidDocument();
 		}
 		return Response.json({ error: 'Not found'}, { status: 404 });
 
