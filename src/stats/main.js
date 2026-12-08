@@ -7,9 +7,17 @@
  * Gets the total wins of a user
  * @returns {Promise<number>}
  */
-export async function getWins() {
-  //todo: add a `did` parameter and get the total wins of that user
-  return 0;
+export async function getStats(did) {
+  const response = await fetch(`/api/users/${encodeURIComponent(did)}/stats`);
+  if (!response.ok) {
+    throw new Error(`Stats request failed: Http ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function getWins(did) {
+  const { wins } = await getStats(did);
+  return wins;
 }
 
 /**
@@ -17,7 +25,6 @@ export async function getWins() {
  * @returns {Promise<number>}
  */
 export async function getLikes() {
-  //todo:  add a `did` parameter and get the total likes of that user
   return 0;
 }
 

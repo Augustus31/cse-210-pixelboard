@@ -11,6 +11,7 @@ export default defineConfig({
 			return {
 				wrangler: { configPath: "./wrangler.jsonc" },
 				miniflare: {
+					// The tests use this to create the database tables
 					bindings: { TEST_MIGRATIONS: migrations },
 				},
 			};

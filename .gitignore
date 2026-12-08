@@ -8,3 +8,5 @@ dist/
 # vim files
 *.swp
 tags
+src/botlogic/playground/example.env
+backend/src/.env.example

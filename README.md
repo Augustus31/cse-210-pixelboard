@@ -121,13 +121,22 @@ CREATE TABLE userstats (
 
 ## Saving and the gallery
 
-You must log in to save. **Save** stores the drawing in your PDS (your Bluesky data server) under its name.
+You must log in to save. **Submit** stores the drawing in your PDS (your Bluesky data server) under its name, then submits it (see below). There is no separate Save button.
 
 - A new name saves a new drawing. If a saved drawing already has the name, the page asks before it replaces it.
 - The **Gallery** link in the header (shown after login) opens your saved drawings, newest first. Each card shows a small picture, the name, the size, and the save date.
 - Click a card to select it. **Load** puts the drawing on the canvas (**Undo** brings the old drawing back). **Delete** removes it from your PDS after a confirmation.
 - **Previous** and **Next** move between pages. **Refresh** reads your PDS again.
 - Only drawings of the 4 canvas sizes can be loaded. Other sizes show **Unsupported size** and can only be deleted.
+
+## Submitting to today's prompt
+
+**Submit** (next to the drawing name) first saves the drawing, then enters it in today's competition. You must log in to submit.
+
+- One drawing for each user each day (UTC). Submitting the same drawing again is fine; another drawing on the same day is refused, but it stays saved in your gallery.
+- When another user's drawing waits on the same day, the two drawings are paired at once. Otherwise the drawing waits for the next one. The bot posts the new pairings on Bluesky (issue #27).
+
+The page asks the user's PDS for a short token (`com.atproto.server.getServiceAuth`, audience `did:web:pixelboard.cloud`, method `cloud.pixelboard.submit`) and sends it with the drawing's AT URI to `POST /api/submissions`. The Worker checks the token's signature against the user's DID document and checks that the drawing exists in the user's PDS. The Worker serves the audience's DID document at `/.well-known/did.json`.
 
 ## Not done yet
 
