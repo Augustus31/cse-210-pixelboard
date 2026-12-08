@@ -175,7 +175,7 @@
       import { createOpenDrawing } from './src/gallery/openDrawing.js';
       import { replaceDrawing } from './src/canvas/replaceDrawing.js';
       import { hasDrawing } from './src/canvas/main.js';
-      import { loadPrompt } from './src/prompt/prompt.js';
+      import { loadPrompt, titleForPrompt } from './src/prompt/prompt.js';
 
       // Each message shows for 5 seconds, below the canvas and at the bottom of the gallery,
       // so it is visible in both views
@@ -295,10 +295,12 @@
         promptElement.textContent = text;
         promptElement.title = text;
       }
-      // The drawing prompt at the top of the page.
+      // The drawing prompt at the top of the page. A new drawing is named after it.
       loadPrompt().then(
         (text) => {
           showPrompt(text || DEFAULT_PROMPT);
+          const titleBox = document.getElementById('title-input');
+          titleBox.value = titleForPrompt(titleBox.value, text);
         }
       );
 
