@@ -13,6 +13,25 @@ async function login() {
     });
 }
 
+/**
+ * Creates a Bluesky voting post with two images and two nested voting replies.
+ *
+ * Authenticates the bot, publishes the main post containing the provided
+ * images and theme, then creates two replies:
+ * - Vote 1: A reply to the main post.
+ * - Vote 2: A reply to Vote 1.
+ *
+ * @param {string} image1Path - File path to the first image.
+ * @param {string} image2Path - File path to the second image.
+ * @param {string} theme - Theme or topic displayed in the main post.
+ *
+ * @returns {Promise<{
+ *   postUri: string,
+ *   postCid: string,
+ *   vote1Uri: string,
+ *   vote2Uri: string
+ * }>} URIs and CIDs identifying the main post and voting replies.
+ */
 export async function createVotingPost(image1Path, image2Path, theme) {
     await login();
 
@@ -28,6 +47,20 @@ export async function createVotingPost(image1Path, image2Path, theme) {
     };
 }
 
+/**
+ * Retrieves the number of likes on each voting reply.
+ *
+ * Queries the likes for the Vote 1 and Vote 2 replies independently
+ * and returns their respective like counts.
+ *
+ * @param {string} vote1Uri - AT URI of the Vote 1 reply.
+ * @param {string} vote2Uri - AT URI of the Vote 2 reply.
+ *
+ * @returns {Promise<{
+ *   numberOf1s: number,
+ *   numberOf2s: number
+ * }>} An object containing the like counts for both voting options.
+ */
 export async function getUserVotes(vote1Uri,vote2Uri){
     const likes1 = await agent.getLikes({
         uri: vote1Uri,
@@ -122,6 +155,5 @@ async function createPost(image1Path,image2Path,theme) {
 
 
 
-    console.log('URI:', response.uri);
     return{uri: response.uri,cid:response.cid};
 }
