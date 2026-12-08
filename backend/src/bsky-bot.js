@@ -1,16 +1,49 @@
-import 'dotenv/config';
 import { AtpAgent,RichText } from '@atproto/api';
-import { readFile } from 'fs/promises';
 
 const agent = new AtpAgent({
         service: 'https://bsky.social',
     });
 
-async function login() {
+async function login(env) {
     await agent.login({
-        identifier: process.env.BSKY_HANDLE,
-        password: process.env.BSKY_APP_PASSWORD,
+        identifier: env.BSKY_HANDLE,
+        password: env.BSKY_APP_PASSWORD,
     });
+}
+
+/**
+ * Finds the PDS that hosts a DID's repo.
+ * @param {string} did - A did:plc or did:web identifier.
+ * @returns {Promise<string>} The PDS base URL.
+ */
+async function resolvePds(did) {
+    const url = did.startsWith('did:web:')
+        ? `https://${did.slice('did:web:'.length)}/.well-known/did.json`
+        : `https://plc.directory/${did}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Could not resolve ${did}`);
+    const doc = await res.json();
+    const pds = doc.service?.find((s) => s.id.endsWith('#atproto_pds'));
+    if (!pds) throw new Error(`No PDS listed for ${did}`);
+    return pds.serviceEndpoint;
+}
+
+/**
+ * Downloads a drawing's PNG from the artist's PDS into memory.
+ * @param {string} boardUri - at://did/collection/rkey of the board record.
+ * @returns {Promise<Uint8Array>} The PNG bytes.
+ */
+async function fetchBoardPng(boardUri) {
+    const [did, collection, rkey] = boardUri.slice('at://'.length).split('/');
+    const pds = await resolvePds(did);
+    const query = new URLSearchParams({ repo: did, collection, rkey });
+    const recordRes = await fetch(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
+    if (!recordRes.ok) throw new Error(`Could not read ${boardUri}`);
+    const { value } = await recordRes.json();
+    const blobQuery = new URLSearchParams({ did, cid: value.image.ref.$link });
+    const blobRes = await fetch(`${pds}/xrpc/com.atproto.sync.getBlob?${blobQuery}`);
+    if (!blobRes.ok) throw new Error(`Could not download the image for ${boardUri}`);
+    return new Uint8Array(await blobRes.arrayBuffer());
 }
 
 /**
@@ -21,8 +54,9 @@ async function login() {
  * - Vote 1: A reply to the main post.
  * - Vote 2: A reply to Vote 1.
  *
- * @param {string} image1Path - File path to the first image.
- * @param {string} image2Path - File path to the second image.
+ * @param {{BSKY_HANDLE: string, BSKY_APP_PASSWORD: string}} env - Worker env with bot credentials.
+ * @param {string} board1Uri - AT URI of the first board record (submissions.board_uri).
+ * @param {string} board2Uri - AT URI of the second board record.
  * @param {string} theme - Theme or topic displayed in the main post.
  *
  * @returns {Promise<{
@@ -32,8 +66,9 @@ async function login() {
  *   vote2Uri: string
  * }>} URIs and CIDs identifying the main post and voting replies.
  */
-export async function createVotingPost(image1Path, image2Path, theme) {
-    const post = await createPost(image1Path, image2Path, theme);
+export async function createVotingPost(env, board1Uri, board2Uri, theme) {
+    await login(env);
+    const post = await createPost(board1Uri, board2Uri, theme);
 
     const votingReplies = await createVotingReplies(post.uri, post.cid);
 
@@ -68,7 +103,7 @@ export async function getUserVotes(vote1Uri,vote2Uri){
         uri: vote2Uri,
         limit: 100
     });
-    
+
     return {numberOf1s:likes1.data.likes.length,numberOf2s:likes2.data.likes.length};
 }
 
@@ -96,7 +131,7 @@ async function createVotingReplies(postUri, postCid) {
                 cid: postCid
             },
             parent: {
-                uri: vote1.uri, 
+                uri: vote1.uri,
                 cid: vote1.cid
             }
         }
@@ -109,11 +144,11 @@ async function createVotingReplies(postUri, postCid) {
 }
 
 
-async function createPost(image1Path,image2Path,theme) {
-
-
-    const fileB1 = await readFile(image1Path);
-    const fileB2 = await readFile(image2Path);
+async function createPost(board1Uri,board2Uri,theme) {
+    const [fileB1, fileB2] = await Promise.all([
+        fetchBoardPng(board1Uri),
+        fetchBoardPng(board2Uri),
+    ]);
 
     /* blob 1 */
     const uploadResult1 = await agent.uploadBlob(fileB1, {
