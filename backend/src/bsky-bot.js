@@ -1,4 +1,9 @@
 import { AtpAgent,RichText } from '@atproto/api';
+import {
+    PhotonImage,
+    SamplingFilter,
+    resize
+} from '@cf-wasm/photon/workerd';
 
 const APPVIEW = 'https://public.api.bsky.app';
 const agent = new AtpAgent({
@@ -45,6 +50,32 @@ async function fetchBoardPng(boardUri) {
     const blobRes = await fetch(`${pds}/xrpc/com.atproto.sync.getBlob?${blobQuery}`);
     if (!blobRes.ok) throw new Error(`Could not download the image for ${boardUri}`);
     return new Uint8Array(await blobRes.arrayBuffer());
+}
+
+function resizePng(pngBytes) {
+    const image = PhotonImage.new_from_byteslice(pngBytes);
+
+    const width = image.get_width();
+    const height = image.get_height();
+
+    // Scale up while preserving aspect ratio
+    const scale = Math.max(1, Math.floor(
+        Math.min(1024 / width, 1024 / height)
+    ));
+
+    const resized = resize(
+        image,
+        width * scale,
+        height * scale,
+        SamplingFilter.Nearest
+    );
+
+    const output = resized.get_bytes();
+
+    image.free();
+    resized.free();
+
+    return output;
 }
 
 /**
@@ -150,18 +181,18 @@ async function createPost(board1Uri,board2Uri,theme) {
         fetchBoardPng(board2Uri),
     ]);
 
-    /* blob 1 */
-    const uploadResult1 = await agent.uploadBlob(fileB1, {
+    const resized1 = resizePng(fileB1);
+    const resized2 = resizePng(fileB2);
+
+    const uploadResult1 = await agent.uploadBlob(resized1, {
         encoding: 'image/png',
     });
 
+    const uploadResult2 = await agent.uploadBlob(resized2, {
+        encoding: 'image/png',
+    });
+    
     const blobRef1 = uploadResult1.data.blob;
-
-    /* blob 2 */
-    const uploadResult2 = await agent.uploadBlob(fileB2, {
-        encoding: 'image/png',
-    });
-
     const blobRef2 = uploadResult2.data.blob;
     const rt = new RichText({
         text: `Theme: ${theme}
