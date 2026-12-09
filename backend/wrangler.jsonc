@@ -36,6 +36,6 @@
 		"enabled": true,
 	},
 	"vars": {
-		"BOT_DID": "did:plc:TODO"
+		"BOT_DID": "did:plc:pfvigy3bkubenzzgwo42esjk"
 	},
 }
