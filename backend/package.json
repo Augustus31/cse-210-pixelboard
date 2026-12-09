@@ -11,7 +11,8 @@
 	},
 	"dependencies": {
 		"@atproto/crypto": "^0.5.9",
-		"@atproto/syntax": "^0.8.0"
+		"@atproto/syntax": "^0.8.0",
+		"@cf-wasm/photon": "^0.4.0"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.4.3",
