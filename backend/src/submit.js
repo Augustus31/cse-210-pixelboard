@@ -3,7 +3,7 @@ import { HttpError } from './lib/httpError.js';
 import { pairSubmission } from './lib/pairings.js';
 import { authenticate, SUBMIT_METHOD } from './lib/serviceAuth.js';
 import { addSubmission, findSubmission } from './lib/submissions.js';
-import { themeForDate } from './lib/themes.js';
+import { roundKey, themeForDate } from './lib/themes.js';
 
 /**
  * Enters a drawing of the logged-in user in today's competition.
@@ -20,8 +20,8 @@ export async function submit(request, db, date = new Date()) {
 	const uri = body?.uri;
 	const rkey = parseBoardUri(uri, account.did);
 
-	// The UTC date, as in the theme_date column
-	const themeDate = date.toISOString().slice(0, 10);
+	// The current round, as in the theme_date column
+	const themeDate = roundKey(date);
 	const existing = await findSubmission(db, account.did, themeDate);
 	if (existing !== null) return useExisting(db, existing, uri);
 

@@ -6,11 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../src/index.js';
 import { MAX_WAITING_PER_RUN, pairWaitingSubmissions } from '../src/lib/pairingCron.js';
 import { pairSubmission } from '../src/lib/pairings.js';
+import { roundKey } from '../src/lib/themes.js';
 
 vi.mock('../src/lib/postPairings.js', () => ({ postPendingPairings: vi.fn(async () => 0) }));
 
 const DATE = new Date('2026-12-07T00:01:00Z');
-const DAY = '2026-12-07';
+const DAY = roundKey(DATE);
 
 beforeEach(async () => {
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
@@ -66,8 +67,8 @@ describe('pairing cron', () => {
   });
 
   it('excludes yesterday without deleting submissions or changing stats', async () => {
-    await add(1, undefined, '2026-12-06');
-    await add(2, undefined, '2026-12-06');
+    await add(1, undefined, roundKey(new Date('2026-12-06T00:01:00Z')));
+    await add(2, undefined, roundKey(new Date('2026-12-06T00:01:00Z')));
     await add(3);
     await add(4);
     await env.DB.prepare('INSERT INTO userstats (user_did, wins) VALUES (?, 2)')

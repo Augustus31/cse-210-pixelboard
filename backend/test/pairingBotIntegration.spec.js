@@ -5,6 +5,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index.js';
 import { pairSubmission } from '../src/lib/pairings.js';
+import { roundKey } from '../src/lib/themes.js';
 
 const mocks = vi.hoisted(() => ({
   login: vi.fn(), uploadBlob: vi.fn(), post: vi.fn(), submit: vi.fn(),
@@ -43,8 +44,8 @@ beforeEach(async () => {
   ]);
   for (const id of [1, 2]) {
     await env.DB.prepare(`INSERT INTO submissions
-      (id, theme, theme_date, user_did, board_uri) VALUES (?, 'Space', '2026-12-07', ?, ?)`)
-      .bind(id, `did:example:user${id}`, `at://did:example:user${id}/cloud.pixelboard.imageBoard/art`)
+      (id, theme, theme_date, user_did, board_uri) VALUES (?, 'Space', ?, ?, ?)`)
+      .bind(id, roundKey(new Date('2026-12-07T12:00:00Z')), `did:example:user${id}`, `at://did:example:user${id}/cloud.pixelboard.imageBoard/art`)
       .run();
   }
 });

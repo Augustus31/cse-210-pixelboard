@@ -1,4 +1,5 @@
 import { pairSubmission } from './pairings.js';
+import { roundKey } from './themes.js';
 
 // One selection plus at most 10 pairing attempts, leaving room for the other cron work.
 export const MAX_WAITING_PER_RUN = 10;
@@ -7,7 +8,7 @@ export const MAX_WAITING_PER_RUN = 10;
  * Tries to pair today's oldest waiting submissions using the submission API's pairing logic.
  * Keeps older/unmatched submissions and stats unchanged. Does not post games or close them.
  * @param {D1Database} db
- * @param {Date} [date] - UTC day to process
+ * @param {Date} [date] - A moment in the round to process
  * @returns {Promise<number>} Number of new pairings
  */
 export async function pairWaitingSubmissions(db, date = new Date()) {
@@ -20,7 +21,7 @@ export async function pairWaitingSubmissions(db, date = new Date()) {
       )
     ORDER BY s.id
     LIMIT ?
-  `).bind(date.toISOString().slice(0, 10), MAX_WAITING_PER_RUN).all();
+  `).bind(roundKey(date), MAX_WAITING_PER_RUN).all();
 
   let created = 0;
   for (const submission of results) {
