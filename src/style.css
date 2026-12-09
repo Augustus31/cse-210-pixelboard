@@ -144,6 +144,16 @@ body {
   cursor: default;
 }
 
+/* The link to the Pixelboard Bluesky profile, between the name and the page links. */
+.bluesky-link {
+  margin: 0 16px;
+  text-decoration: none;
+}
+
+.bluesky-link:hover {
+  text-decoration: underline;
+}
+
 /* The account area: the Log in link, or the user name and the Log out link. */
 .account {
   position: relative;
