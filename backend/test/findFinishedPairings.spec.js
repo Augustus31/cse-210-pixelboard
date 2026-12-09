@@ -10,7 +10,7 @@ import { clearDatabase, addSubmission, addPairing } from "./helpers/db.js";
 const ALICE = "did:plc:alice";
 const BOB = "did:plc:bob";
 const FINISHED = VOTING_HOURS + 1; // voting should end
-const IN_PROGRESS = VOTING_HOURS - 1; // voting should be open
+const IN_PROGRESS = VOTING_HOURS / 2; // voting should be open
 
 beforeEach(async () => {
 	await clearDatabase();
