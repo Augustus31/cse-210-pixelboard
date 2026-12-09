@@ -11,12 +11,13 @@
  * @param {string} submission.user_did
  * @returns {Promise<boolean>} Whether a pairing was added
  */
-export async function pairSubmission(db, { id, theme_date: themeDate, user_did: did }) {
+export async function pairSubmission(db, { id, theme, theme_date: themeDate, user_did: did }) {
 	const { meta } = await db
 		.prepare(
 			`INSERT INTO pairings (submission_one_id, submission_two_id)
 			SELECT waiting.id, ?1 FROM submissions AS waiting
 			WHERE waiting.theme_date = ?2
+        AND waiting.theme = ?4
 				AND waiting.id <> ?1
 				AND waiting.user_did <> ?3
 				AND NOT EXISTS (
@@ -31,7 +32,7 @@ export async function pairSubmission(db, { id, theme_date: themeDate, user_did: 
 			ORDER BY waiting.id
 			LIMIT 1`,
 		)
-		.bind(id, themeDate, did)
+		.bind(id, themeDate, did, theme)
 		.run();
 	return meta.changes > 0;
 }

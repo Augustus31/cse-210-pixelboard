@@ -7,6 +7,14 @@ import worker from '../src/index.js';
 import { pairSubmission } from '../src/lib/pairings.js';
 import { roundKey } from '../src/lib/themes.js';
 
+
+const TINY_PNG = Uint8Array.from(
+  atob(
+    `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA 
+    DUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`),
+  (char) => char.charCodeAt(0),
+);
+
 const mocks = vi.hoisted(() => ({
   login: vi.fn(), uploadBlob: vi.fn(), post: vi.fn(), submit: vi.fn(),
 }));
@@ -30,7 +38,7 @@ beforeEach(async () => {
   });
   vi.stubGlobal('fetch', vi.fn(async url => {
     const path = new URL(url).pathname;
-    if (path.includes('getBlob')) return new Response(new Uint8Array([137, 80, 78, 71]));
+    if (path.includes('getBlob')) return new Response(TINY_PNG);
     if (path.includes('getRecord')) return Response.json({ value: {
       image: { ref: { $link: 'image-cid' } },
     } });
