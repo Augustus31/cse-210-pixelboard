@@ -20,3 +20,20 @@ export async function loadPrompt() {
 
 }
 
+
+/* The name in the title box before the prompt loads (index.html) */
+export const UNNAMED_TITLE = 'Untitled';
+
+/**
+ * Gives the drawing name after today's prompt loads. A new drawing is named after the prompt,
+ * so the gallery shows which prompt it was for and each day starts with a new name.
+ * A name the user typed, or the name of a drawing that came back after login, stays.
+ * @param {string} currentTitle - The text of the title box
+ * @param {string} prompt - Today's prompt
+ * @returns {string} The name for the title box
+ */
+export function titleForPrompt(currentTitle, prompt) {
+  if (typeof prompt !== 'string' || prompt.trim() === '') return currentTitle;
+  const isUnnamed = currentTitle.trim() === '' || currentTitle === UNNAMED_TITLE;
+  return isUnnamed ? prompt : currentTitle;
+}

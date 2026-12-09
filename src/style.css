@@ -573,6 +573,19 @@ body {
   border-bottom: 2px solid var(--line);
 }
 
+/* The label sits above the drawing name */
+.title-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title-label {
+  font-family: var(--hand);
+  font-size: 16px;
+}
+
 /* The drawing name has no box, so it looks like a title */
 .title-input {
   flex: 1;
