@@ -1,14 +1,12 @@
 import { getDidDocument } from './lib/didDocument.js';
 import { getTheme, getStats, postSubmission } from './routes.js';
-import { postPendingPairings } from './lib/postPairings.js';
-import { pairWaitingSubmissions } from './lib/pairingCron.js';
+import { runScheduledJobs } from './lib/cron.js';
 
 const STATS_ROUTE = new URLPattern({ pathname: '/api/users/:did/stats' });
 
 export default {
 	async scheduled(controller, env) {
-		await pairWaitingSubmissions(env.DB, new Date(controller.scheduledTime));
-		await postPendingPairings(env);
+	  await runScheduledJobs(env, controller.scheduledTime);
 	},
 	async fetch(request, env, ctx) {
 		const { pathname } = new URL(request.url);

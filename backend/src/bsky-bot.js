@@ -1,5 +1,6 @@
 import { AtpAgent,RichText } from '@atproto/api';
 
+const APPVIEW = 'https://public.api.bsky.app';
 const agent = new AtpAgent({
         service: 'https://bsky.social',
     });
@@ -81,30 +82,29 @@ export async function createVotingPost(env, board1Uri, board2Uri, theme) {
 }
 
 /**
- * Retrieves the number of likes on each voting reply.
- *
- * Queries the likes for the Vote 1 and Vote 2 replies independently
- * and returns their respective like counts.
- *
- * @param {string} vote1Uri - AT URI of the Vote 1 reply.
- * @param {string} vote2Uri - AT URI of the Vote 2 reply.
- *
- * @returns {Promise<{
- *   numberOf1s: number,
- *   numberOf2s: number
- * }>} An object containing the like counts for both voting options.
+ * Reads the vote counts from a pairing's post.
+ * Votes are likes on the bot's "Vote 1" and "Vote 2" replies (Vote 2 replies to Vote 1).
+ * Uses Bluesky's public API, so the bot does not need to log in.
+ * @param {string} postUri - pairings.post
+ * @param {string} botDid - the bot account's DID
+ * @returns {Promise<{votesOne: number, votesTwo: number}>}
  */
-export async function getUserVotes(vote1Uri,vote2Uri){
-    const likes1 = await agent.getLikes({
-        uri: vote1Uri,
-        limit: 100
-    });
-    const likes2 = await agent.getLikes({
-        uri: vote2Uri,
-        limit: 100
-    });
+export async function getVoteCounts(postUri, botDid) {
+    const params = new URLSearchParams({ uri: postUri, depth: '2', parentHeight: '0' });
+    const response = await fetch(`${APPVIEW}/xrpc/app.bsky.feed.getPostThread?${params}`);
+  if (!response.ok) throw new Error(
+    `getPostThread failed for ${postUri}: HTTP ${response.status}`
+  );
+    const { thread } = await response.json();
 
-    return {numberOf1s:likes1.data.likes.length,numberOf2s:likes2.data.likes.length};
+    const isBotReply = (reply, text) =>
+        reply.post?.author.did === botDid && reply.post.record?.text === text;
+
+    const voteOne = thread.replies?.find((reply) => isBotReply(reply, 'Vote 1'));
+    const voteTwo = voteOne?.replies?.find((reply) => isBotReply(reply, 'Vote 2'));
+    if (!voteOne || !voteTwo) throw new Error(`Voting replies not found under ${postUri}`);
+
+    return { votesOne: voteOne.post.likeCount, votesTwo: voteTwo.post.likeCount };
 }
 
 async function createVotingReplies(postUri, postCid) {
