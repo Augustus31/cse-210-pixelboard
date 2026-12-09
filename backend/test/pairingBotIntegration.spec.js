@@ -9,7 +9,9 @@ import { roundKey } from '../src/lib/themes.js';
 
 
 const TINY_PNG = Uint8Array.from(
-  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='),
+  atob(
+    `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA 
+    DUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`),
   (char) => char.charCodeAt(0),
 );
 
