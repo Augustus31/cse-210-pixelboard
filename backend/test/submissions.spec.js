@@ -5,7 +5,7 @@ import worker from "../src";
 import { HttpError } from "../src/lib/httpError.js";
 import { AUDIENCE, SUBMIT_METHOD } from "../src/lib/serviceAuth.js";
 import { addSubmission } from "../src/lib/submissions.js";
-import { themeForDate } from "../src/lib/themes.js";
+import { roundKey, themeForDate } from "../src/lib/themes.js";
 import { submit } from "../src/submit.js";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 
@@ -15,7 +15,7 @@ const DID = "did:plc:aaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER_DID = "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb";
 const PDS = "https://pds.example.com";
 const URI = `at://${DID}/cloud.pixelboard.imageBoard/3abc`;
-const TODAY = () => new Date().toISOString().slice(0, 10);
+const TODAY = () => roundKey();
 const RECORD = { image: { $type: "blob", mimeType: "image/png" }, width: 64, height: 64 };
 
 let keypair;
@@ -196,7 +196,7 @@ describe("POST /api/submissions", () => {
 		const exp = Math.floor(date.getTime() / 1000) + 60;
 		await submit(makeRequest(await makeToken({ exp })), env.DB, date);
 		expect(await allRows()).toMatchObject([
-			{ theme_date: "2026-12-07", theme: themeForDate(date) },
+			{ theme_date: roundKey(new Date("2026-12-07T07:30:00Z")), theme: themeForDate(date) },
 		]);
 	});
 
