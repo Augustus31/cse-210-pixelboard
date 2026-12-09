@@ -7,9 +7,9 @@ const DAY_MINUTES = 24 * 60;
 
 /**
  * How long one round (one theme, one submission per user) lasts.
- * Production uses DAY_MINUTES. FOR TESTING ONLY: 10 gives a new theme every 10 minutes.
+ * DAY_MINUTES gives one theme per UTC day. For testing, 10 gives a new theme every 10 minutes.
  */
-export const ROUND_MINUTES = 10;
+export const ROUND_MINUTES = DAY_MINUTES;
 export const ROUND_MS = ROUND_MINUTES * 60 * 1000;
 
 /**
