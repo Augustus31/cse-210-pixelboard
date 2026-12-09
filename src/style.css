@@ -94,17 +94,18 @@ body {
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
-/* The bar at the top of the frame: the name at the left, the links at the right. */
+/* The bar at the top of the frame: the name at the left, the links at the right.
+   The two side columns have the same width, so the middle column is always in the center. */
 .site-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   padding: 14px 28px 12px;
   border-bottom: 2px solid var(--line);
 }
 
 .brand {
-  flex: none;
+  justify-self: start;
   font-family: var(--hand);
   font-size: 2.6rem;
   font-weight: 400;
@@ -116,6 +117,7 @@ body {
 
 /* The right side of the header: the page links, then the account area. */
 .site-nav {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 28px;
@@ -142,6 +144,16 @@ body {
 .nav-link:disabled {
   opacity: .4;
   cursor: default;
+}
+
+/* The link to the Pixelboard Bluesky profile, between the name and the page links. */
+.bluesky-link {
+  margin: 0 16px;
+  text-decoration: none;
+}
+
+.bluesky-link:hover {
+  text-decoration: underline;
 }
 
 /* The account area: the Log in link, or the user name and the Log out link. */
@@ -573,7 +585,10 @@ body {
   border-bottom: 2px solid var(--line);
 }
 
-/* The label sits above the drawing name */
+/* The label sits above the drawing name.
+   The title row is 40px high with a 2px bottom line, so the label (12px) and the name (26px)
+   fill the 38px above the line. The name font is smaller than its line, so letters
+   like "g" and "y" do not touch the line. */
 .title-field {
   display: flex;
   flex: 1;
@@ -581,9 +596,15 @@ body {
   min-width: 0;
 }
 
+/* The "Drawing title:" word has the same marker line as the "Today's prompt:" word */
 .title-label {
+  align-self: flex-start;
+  padding: 0 4px;
   font-family: var(--hand);
-  font-size: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 12px;
+  background: linear-gradient(transparent 55%, #ffe066 55% 95%, transparent 95%);
 }
 
 /* The drawing name has no box, so it looks like a title */
@@ -596,8 +617,8 @@ body {
   background: none;
   color: inherit;
   font-family: var(--hand);
-  font-size: 26px;
-  line-height: 38px;
+  font-size: 22px;
+  line-height: 26px;
 }
 
 /* The grid size menu, with its own arrow in place of the browser arrow */
