@@ -45,8 +45,11 @@
       <main id="editor-view" class="page-body">
         <section class="editor" aria-label="Drawing workspace">
           <div class="title-row">
-            <input id="title-input" class="title-input" type="text" value="Untitled"
-              aria-label="Drawing name" spellcheck="false" maxlength="60" />
+            <div class="title-field">
+              <label class="title-label" for="title-input">Drawing title:</label>
+              <input id="title-input" class="title-input" type="text" value="Untitled"
+                spellcheck="false" maxlength="60" />
+            </div>
             <div class="size-picker">
               <select id="size-select" class="field size-select" aria-label="Grid size">
                 <option value="32">32 × 32</option>
