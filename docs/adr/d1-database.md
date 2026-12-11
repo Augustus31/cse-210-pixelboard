@@ -9,7 +9,7 @@ In addition to this, we also need to ensure atomic updates to game state in orde
 ## Decision 
 
 Keep the backend's game state in one Cloudflare D1 database. D1 is an SQL database (SQLite) that is natively a part of cloudflare services. This lends itself nicely to making setup easier.
-  - Binding: Database is bound to the worker via a D1 binding in `worker/wrangler.jsonc`. Only the Worker can read or write to it.
+  - Binding: Database is bound to the worker via a D1 binding in `backend/wrangler.jsonc`. Only the Worker can read or write to it.
   - Queries: Use plain SQL with `env.DB.prepare(...).bind(...)`. All values go through `bind` to prevent SQL injection.
 
 

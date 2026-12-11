@@ -9,7 +9,7 @@ The gallery (issue #19) is a second view in the same page, `index.html`. The URL
 - **Load** puts the drawing on the canvas as one undo step (`replaceDrawing()` in `src/canvas/replaceDrawing.js`). If the canvas has a drawing, the gallery asks first. Only the editor sizes (32, 64, 128, 256) can be loaded. A record of another size (the Lexicon allows 1–512) shows **Unsupported size**, and the user can only delete it.
 - **Delete** always asks first, then deletes the record from the PDS.
 - **The title is the name of a drawing.** Save with a new title makes a new record. If the PDS has a drawing with the same title, Save always asks before it replaces that drawing (`src/storage/editor/savedDrawing.js`, `src/storage/editor/UI/replaceConfirmUI.js`).
-- Questions open inside the page (in the card, or below the Save button), not as a browser `confirm()`.
+- Questions open inside the page (in the card, or below the Submit button), not as a browser `confirm()`.
 
 ## Context
 

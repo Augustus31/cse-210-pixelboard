@@ -1,15 +1,16 @@
 # Save / Load
 
-The current page connects its existing Save button to the signed-in user's PDS.
-The gallery (`src/gallery/`) uses the same store to list, open, and delete drawings.
+The page's Submit button saves the drawing to the signed-in user's PDS, then enters it
+in today's game. The gallery (`src/gallery/`) uses the same store to list, open, and
+delete drawings.
 
 ## Page integration
 
 `connectEditorStorage()` initializes the existing OAuth session and connects the
-Save entry point in `src/canvas/save.js`. The button shows progress and readable
-success, failure, and signed-out messages. Repeated clicks cannot overlap saves.
+Submit button. The button shows progress and readable success, failure, and
+signed-out messages. Repeated clicks cannot overlap saves.
 
-The title is the name of a drawing. A Save with a new title creates a record. If a
+The title is the name of a drawing. A Submit with a new title creates a record. If a
 saved drawing already has the title, the page asks first (`editor/UI/replaceConfirmUI.js`),
 and Replace updates that record. `editor/savedDrawing.js` remembers the record of the canvas
 (after a Save or a gallery Load), so Replace updates that one when several drawings
@@ -85,4 +86,4 @@ API, OAuth account checks, PNG alpha, and persistence without a four-record cap.
 The directory cleanup preserves the existing Save, replace confirmation, Gallery
 listing, loading, and deletion behavior. Tests for the removed codec and factory
 were removed with those modules; storage tests now exercise the active summaries
-list API. The D1 lifecycle test requires dependencies installed in `worker/`.
+list API. The D1 lifecycle test requires dependencies installed in `backend/`.

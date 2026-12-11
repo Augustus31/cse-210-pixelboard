@@ -1,4 +1,4 @@
-# Canvas: Three Layers
+# Canvas:
 
 ## Decision
 

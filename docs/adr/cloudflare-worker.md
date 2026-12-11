@@ -10,9 +10,9 @@ We implemented the frontend and realized after committing to a project idea, tha
 
 ## Decision
 
-Run the backend as one Cloudflare Worker, in the `cse-210-pixelboard/worker/` folder. The same Worker also is used to serve the frontend. 
+Run the backend as one Cloudflare Worker, in the `cse-210-pixelboard/backend/` folder. The same Worker also is used to serve the frontend. 
 
-  - **Frontend**: Vite builds the frontend into `dist/`. The Worker serves these files as static assets (`"assets": { "directory": "../dist" }` in `worker/wrangler.jsonc`).
+  - **Frontend**: Vite builds the frontend into `dist/`. The Worker serves these files as static assets (`"assets": { "directory": "../dist" }` in `backend/wrangler.jsonc`).
   - **Backend**: The Worker handles all API requests to `/api/`, and serves static assets for everything else.
   - **Plan**: Use the worker free plan. If we need more, we can change to the paid plan ($5/month) without making changes to the code.
   - **Deployment**: Automatically deploys the changes made to main(which is production) in our case.
