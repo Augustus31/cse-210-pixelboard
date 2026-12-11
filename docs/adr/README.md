@@ -2,7 +2,12 @@
 
 
 ## Frontend
-- [iro.js color wheel](iro-js-color-wheel.md)
+- [Vanilla JS and Vite](vanilla-js.md)
+- [Canvas: three layers](canvas.md)
+- [Drawing tools](drawing-tools.md)
+- [iro.js color wheel](iro-color-wheel.md)
+- [Background](background.md)
+- [Gallery](gallery.md)
 - [oauth](oauth.md)
 - [lexicon](lexicon.md)
 - [frontend writes](frontend-writes.md)

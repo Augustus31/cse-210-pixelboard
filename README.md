@@ -1,185 +1,153 @@
 # Pixelboard
 
-A small pixel drawing playground built with JavaScript, HTML, and CSS. Choose a **32 × 32**, **64 × 64**, **128 × 128**, or **256 × 256** pixel canvas, pick a color, and start drawing. No account or backend is required to draw. The **Log in** button logs you in with a Bluesky account, so you can save drawings and open them again in the **Gallery**.
+A small pixel drawing game built on the AT Protocol with JavaScript, HTML, and CSS. Each day has a drawing prompt. Players submit a drawing, and a Bluesky bot posts two drawings at a time so people can vote for the better one.
+
+Choose a **32 × 32**, **64 × 64**, **128 × 128**, or **256 × 256** pixel canvas, pick a color, and start drawing. No account is required to draw. The **Log in** button logs you in with a Bluesky account, so you can submit drawings for the daily prompt, and view past drawings in the **Gallery**.
+
+## How the game works
+
+1. Each day (00:00 UTC) has one drawing prompt.
+2. Log in, draw, and click **Submit**. Each player can enter one drawing each day.
+3. Your drawing is paired with another player's drawing from the same day.
+4. The bot posts each pair on Bluesky at [@pixelboard04.bsky.social](https://bsky.app/profile/pixelboard04.bsky.social). People vote with a like on the "Vote 1" or "Vote 2" reply.
+5. After 24 hours, the drawing with more likes wins. Your total wins show in the stats box.
 
 ## Get started
 
-Install [Node.js](https://nodejs.org) 24 or newer, then run:
+Install [Node.js](https://nodejs.org) 24 or newer. The repo has two npm projects: the frontend (repo root) and the backend (a Cloudflare Worker in `backend/`).
 
-The repo has two npm projects: the frontend and the backend (Cloudflare worke)
+1. Install the dependencies of both projects:
 
-```sh
-npm install
-npm --prefix backend install
+   ```sh
+   npm install
+   npm --prefix backend install
+   ```
+
+2. Create the local database. Run this again after each new migration:
+
+   ```sh
+   cd backend
+   npx wrangler d1 migrations apply DB --local
+   cd ..
+   ```
+
+3. Build the frontend. The Worker serves the files in `dist/`, so build again after each frontend change:
+
+   ```sh
+   npm run build
+   ```
+
+4. Start the Worker:
+
+   ```sh
+   cd backend
+   npx wrangler dev
+   ```
+
+The Worker serves the app and the API at `http://localhost:8787`. The page moves itself to `http://127.0.0.1:8787`, because the OAuth login does not accept `localhost`.
+
+`npm run dev` starts only the Vite dev server (`http://127.0.0.1:5173`). It has no `/api` routes, so the prompt, Submit, and stats do not work there.
+
+Login loads the OAuth client from `https://esm.sh`, so it needs a network connection. A deployed site uses `public/client-metadata.json` as its OAuth client metadata, so a new domain needs its own `client_id` and `redirect_uris` there.
+
+## Using the app
+
+### Drawing
+
+- **Tools:** Pencil (**P**), Eraser (**E**), Line (**L**), Eyedropper (**I**), and Fill (**F**).
+- **Stroke:** set the size and shape (Square or Round) of the pencil, eraser, and line. **Blend** mixes a color that has alpha with the color below it.
+- **Undo / redo:** the buttons, or **Ctrl/Cmd + Z** and **Ctrl/Cmd + Shift + Z**. **Erase all** clears the canvas, and you can undo it.
+- **Zoom:** the mouse wheel, the zoom buttons, or **+**, **-**, and **0**. Drag with the right mouse button to move the canvas.
+- **Size:** a new grid size erases the drawing, so the page asks first.
+- **Save PNG:** downloads the drawing.
+
+### Colors
+
+- **Color wheel:** hue, saturation, brightness, and alpha.
+- **Hex box:** type a color code.
+- **Swatches:** ready-made colors below the canvas, and the last 5 colors you used.
+
+### Submit
+
+- **Submit:** next to the drawing name. It saves the drawing to your PDS, then enters it in today's game. You must log in first.
+- **Name:** a new drawing is named after today's prompt. You can change the name.
+- **Same name:** if a drawing with the same name is already in your Gallery, the page asks before it replaces it.
+- **Result:** a message below the canvas shows if the drawing is paired or waits for another drawing.
+- **Second drawing:** a second drawing on the same day is refused, but it stays in your Gallery.
+
+### Voting
+
+- **Bluesky:** the bot posts each pair on [@pixelboard04.bsky.social](https://bsky.app/profile/pixelboard04.bsky.social). Like the "Vote 1" or "Vote 2" reply to vote.
+- **Header link:** **Who drew it better? Vote on Bluesky ↗** opens the account in a new tab.
+
+### Gallery
+
+- **Gallery:** the link in the header (after login). It shows the drawings you submitted, newest first.
+- **Load:** puts a drawing back on the canvas. **Undo** brings the old drawing back.
+- **Delete:** removes a drawing from your PDS, after a confirmation.
+
+### Login
+
+- **Log in:** top right. Type your Bluesky handle, then approve on your sign-in page.
+- **Log out:** in the same place, after you log in.
+- **Session:** stays after a page reload. Drawing works the same when you are logged out.
+
+## Project structure
+
+```text
+index.html        Page layout, and the script that connects the modules
+src/
+  canvas/         Color grid, tools, undo and redo, zoom, Save PNG
+  color/          Current color, color wheel, hex box, swatches
+  submission/     Sends a drawing to today's game
+  prompt/         Loads today's prompt
+  stats/          Wins box
+  gallery/        Gallery view
+  storage/        Saves and loads drawings in the PDS (see src/storage/README.md)
+  Oauth/          Bluesky login
+  background/     Animated paint splatter
+  status.js       Short messages below the canvas
+  style.css       Page styles
+public/           Favicon and OAuth client metadata
+lexicons/         AT Protocol record schema for a drawing
+backend/          Cloudflare Worker: API, bot, and database (see backend/README.md)
+tests/            Frontend unit tests
+e2e/              Playwright tests
+docs/
+  adr/            Architecture decisions
+  images/         Design diagrams
+  meeting-notes.md Link to the team meeting notes
+.github/          CI, commit message check, and PR template
 ```
 
-### Run the app
-```sh
-npm run build 
-cd backend 
-npx wrangler dev
-```
-
-Open the local URL printed in the terminal. To create a production build, run `npm run build`; `npm run preview` serves that build locally. Run `npm test` to run the unit tests in `tests/`.
-
-## Worker and local database
-
-From the repository root, build the frontend, then run Wrangler from `worker/`:
-
-```sh
-npm ci
-npm run build
-cd worker
-npx --yes npm@11.19.1 ci
-npx wrangler d1 migrations apply DB --local
-npm run dev
-```
-
-The Worker serves the app at `http://localhost:8787`. To check the database from another
-terminal in `worker/`, run:
-
-```sh
-npx wrangler d1 execute DB --local --command "SELECT COUNT(*) AS count FROM submissions;"
-```
-
-A fresh database returns `count: 0`. The `submissions` table stores the theme, UTC round
-date, player's DID, and board AT URI. The board record and image live on the player's PDS.
-The `pairings` table links two submissions and tracks when they were paired, the Bluesky
-post URI, whether voting is done, and the winner once selected. The `userstats` table stores
-wins and losses by DID.
-Local D1 state is stored in the ignored `worker/.wrangler/` directory.
-
-### Hosted databases
-
-The production Worker binds `pixelboard-db` as `DB`. Cloudflare Previews bind the
-separate `pixelboard-preview-db` as `DB` and share its data with one another. To apply
-new migrations, sign in to the Cloudflare account that owns `pixelboard-api` and run
-the appropriate command from `worker/` before deploying:
-
-```sh
-npx wrangler login
-# Preview
-npx wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc
-# Production
-npx wrangler d1 migrations apply DB --remote
-```
-
-These commands apply schema migrations only. Local rows stay in your local database.
-See Cloudflare's [preview database setup](https://developers.cloudflare.com/workers/previews/resources/#d1-migrations).
-
-### Database schema
-
-This is the schema after applying the [D1 migrations](worker/migrations/).
-
-```sql
-CREATE TABLE submissions (
-  id INTEGER PRIMARY KEY,
-  theme TEXT NOT NULL,
-  theme_date TEXT NOT NULL,
-  user_did TEXT NOT NULL,
-  board_uri TEXT NOT NULL,
-  submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE (theme_date, board_uri)
-) STRICT;
-
-CREATE TABLE pairings (
-  id INTEGER PRIMARY KEY,
-  submission_one_id INTEGER NOT NULL REFERENCES submissions (id),
-  submission_two_id INTEGER NOT NULL REFERENCES submissions (id),
-  paired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
-  winner_submission_id INTEGER REFERENCES submissions (id),
-  post TEXT,
-  CHECK (submission_one_id <> submission_two_id),
-  CHECK (winner_submission_id IN (submission_one_id, submission_two_id))
-) STRICT;
-
-CREATE TABLE userstats (
-  user_did TEXT NOT NULL PRIMARY KEY,
-  wins INTEGER NOT NULL DEFAULT 0 CHECK (wins >= 0),
-  losses INTEGER NOT NULL DEFAULT 0 CHECK (losses >= 0)
-) STRICT;
-```
-
-## Drawing
-
-- Click or drag to draw; touch and pen also work.
-- Tools: Pencil (**P**), Eraser (**E**), Eyedropper (**I**), and Fill (**F**). The eraser makes cells empty (transparent). The eyedropper picks the color of a cell, then changes back to the tool you used before it. An empty cell does not change the color.
-- The stroke panel sets the size and the shape (Square or Round) of the pencil and the eraser.
-- **Blend** mixes a pencil color that has alpha with the color already in the cell. One stroke mixes each cell only one time.
-- When the pointer is over the canvas, an outline shows which cells the tool will change.
-- Undo/redo with the buttons or **Ctrl/Cmd + Z** / **Ctrl/Cmd + Shift + Z** (or **Ctrl + Y**). **Erase all** clears the canvas and is undoable too.
-- Zoom with the mouse wheel, the zoom buttons, or **+**, **-**, and **0**. Drag with the right mouse button to move the canvas.
-- A new grid size erases the drawing, so the page asks you to confirm first.
-- **Save PNG** downloads the drawing. The file name comes from the drawing name next to the size menu.
-
-## Colors
-
-- **Color wheel**: choose the hue, saturation, brightness, and alpha.
-- **Swatches**: ready-made colors below the canvas.
-- The row next to the swatches shows the last 5 colors you drew with.
-
-## Saving and the gallery
-
-You must log in to save. **Submit** stores the drawing in your PDS (your Bluesky data server) under its name, then submits it (see below). There is no separate Save button.
-
-- A new name saves a new drawing. If a saved drawing already has the name, the page asks before it replaces it.
-- The **Gallery** link in the header (shown after login) opens your saved drawings, newest first. Each card shows a small picture, the name, the size, and the save date.
-- Click a card to select it. **Load** puts the drawing on the canvas (**Undo** brings the old drawing back). **Delete** removes it from your PDS after a confirmation.
-- **Previous** and **Next** move between pages. **Refresh** reads your PDS again.
-- Only drawings of the 4 canvas sizes can be loaded. Other sizes show **Unsupported size** and can only be deleted.
-
-## Submitting to today's prompt
-
-**Submit** (next to the drawing name) first saves the drawing, then enters it in today's competition. You must log in to submit.
-
-- One drawing for each user each day (UTC). Submitting the same drawing again is fine; another drawing on the same day is refused, but it stays saved in your gallery.
-- When another user's drawing waits on the same day, the two drawings are paired at once. Otherwise the drawing waits for the next one. The bot posts the new pairings on Bluesky (issue #27).
-
-The page asks the user's PDS for a short token (`com.atproto.server.getServiceAuth`, audience `did:web:pixelboard.cloud`, method `cloud.pixelboard.submit`) and sends it with the drawing's AT URI to `POST /api/submissions`. The Worker checks the token's signature against the user's DID document and checks that the drawing exists in the user's PDS. The Worker serves the audience's DID document at `/.well-known/did.json`.
-
-## Not done yet
-
-- The drawing is not saved in the browser, so a page reload loses work that you did not save.
-- The drafts code is archived in `archive/drafts/`. It is not connected to the page.
-
-## Login
-
-The **Log in** button is at the top right of the page. It uses the AT Protocol OAuth module in `src/Oauth/` to log in with a Bluesky account.
-
-- Click **Log in**, type your handle (for example `you.bsky.social`; a leading `@` is removed), and click **Continue** or press **Enter**. The form closes with a second click on **Log in**, **Esc**, or a click outside it.
-- The browser goes to your sign-in page. After you approve, it comes back to Pixelboard.
-- When you are logged in, the header shows your handle (for example `@you.bsky.social`) and a **Log out** button. If your PDS does not give a valid handle, the header shows a short form of your DID (your permanent AT Protocol id).
-- The session stays after a page reload. If the server ends the session, the header shows **Log in** again.
-- Drawing and colors work the same when you are logged in or logged out.
-
-### Local development
-
-- Open the page at `http://127.0.0.1:5173`. The OAuth loopback flow does not accept `localhost`, so `src/Oauth/oauthClient.js` sends `localhost` to `127.0.0.1`.
-- `src/Oauth/oauthClient.js` loads the OAuth client from `https://esm.sh`, so login needs a network connection.
-- A deployed site uses `public/client-metadata.json` as its OAuth client metadata. It is served at `/client-metadata.json`. Its `client_id` and `redirect_uris` name the deployed URL, so a new domain needs its own values there.
-
-## Source
-
-- `index.html` holds the page layout, the styles, and a script that connects the modules.
-- Drawing: everything is in `src/canvas/`. `main.js` holds the color grid. `tools/` has the tools and the tool state, `UI/` builds the controls, and `history.js`, `zoom.js`, `stroke.js`, and `save.js` hold the logic.
-- Colors: everything is in `src/color/`. `main.js` holds the current color and is the only file the rest of the app imports. `UI/` builds the color wheel (iro.js), the swatches, the hex input, and the last used colors.
-- Drafts (archived, not connected): `archive/drafts/drafts.js` is the drafts API (`saveDraft`, `listDrafts`, `loadDraft`, `deleteDraft`). It uses local storage. `draftsColumn.js`, `dialogs.js`, `draftDisplay.js`, and `unsaved.js` in the same folder build the drafts column. Its tests are in `archive/drafts/tests/`.
-- Saving: `src/storage/` stores drawings in the PDS. See `src/storage/README.md`.
-- Gallery: everything is in `src/gallery/`. `galleryPages.js` finds how many cards fit on a page, `route.js` chooses the view from the `#gallery` URL hash, `thumbnailCache.js` keeps the pictures, and `UI/` builds the gallery view, the cards, and the header link.
-- Login: everything is in `src/Oauth/`. `main.js` is the main script of the folder and the only file the rest of the app imports. `oauthClient.js` is the real OAuth session. `clientId.js` makes the OAuth client id. `account.js` cleans and checks the handle and makes the name label. `UI/accountMenuUI.js` builds the account area in the header.
-
-Unit tests are in `tests/`. Vite provides development serving and production builds. The only runtime dependency is `@jaames/iro` (the color wheel).
+The larger frontend folders keep their state in `main.js` and their page code in `UI/`. See the [vanilla JS ADR](docs/adr/vanilla-js.md).
 
 ## Commands
 
+Run these from the repo root:
+
 | Command | What it does |
 |---|---|
+| `npm run dev` | Start the Vite dev server (frontend only, no `/api`) |
+| `npm run build` | Build the frontend into `dist/` |
+| `npm run preview` | Serve the build in `dist/` (frontend only, no `/api`) |
 | `npm run lint` | Check the code style |
 | `npm run lint:fix` | Fix the style problems that can be fixed automatically |
-| `npm test` | Run every `*.test.js` and `*.test.ts` file |
+| `npm test` | Run the frontend unit tests (every `*.test.js` and `*.test.ts` file) |
+| `npm run test:e2e` | Run the Playwright tests in `e2e/` |
 
-Put each test file next to the file it tests, for example `board.js` and `board.test.js`.
+Run these in `backend/`:
+
+| Command | What it does |
+|---|---|
+| `npx wrangler dev` | Start the Worker with the app and the API |
+| `npm test` | Run the backend tests in `backend/test/` |
+
+Frontend unit tests go in `tests/`, backend tests go in `backend/test/`, and Playwright tests go in `e2e/`.
+
+## Architecture decisions
+
+The reasons for the main design choices are in [docs/adr/](docs/adr/README.md).
 
 ## Commit messages
 
@@ -190,3 +158,16 @@ type(scope): short description
 The scope is optional. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`.
 
 The format is checked when you commit and again on every pull request, along with the PR title.
+
+## Known limits
+
+- **Reload loses work:** the page keeps the drawing in the browser only during login. With no Save button, a reload or a closed tab loses all work that was not submitted. This also makes the Gallery's save and load less useful.
+- **No drafts:** the first drawing you submit each day is your entry. You cannot store a draft without entering it.
+- **Entry can change:** submitting again with the same name replaces the entry's drawing, until the bot posts the pair.
+- **Odd number of players:** the last drawing of the day is never paired or posted, and the player is not told.
+- **API limits:** each scheduled run (every 5 minutes) pairs at most 10 drawings, posts at most 3 pairs, and closes at most 10 votes. Bluesky also limits the bot's API calls, so posts can be late on a busy day.
+- **PDS and database can disagree:** if a player changes or deletes a drawing in their PDS outside the app, the database still points to it. The bot can then post the changed drawing, or fail to post.
+- **No moderation:** the bot posts any submitted drawing, with no check of its content.
+- **Transparent background:** empty pixels stay transparent in the bot's post. Fill the background, or the post can look odd.
+- **Small messages:** feedback shows as small text below the canvas for 5 seconds, so it is easy to miss.
+- **No phone layout:** the page is not made for small screens, such as an iPhone.
