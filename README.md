@@ -113,7 +113,10 @@ lexicons/         AT Protocol record schema for a drawing
 backend/          Cloudflare Worker: API, bot, and database (see backend/README.md)
 tests/            Frontend unit tests
 e2e/              Playwright tests
-docs/adr/         Architecture decisions
+docs/
+  adr/            Architecture decisions
+  images/         Design diagrams
+  meeting-notes.md Link to the team meeting notes
 .github/          CI, commit message check, and PR template
 ```
 
