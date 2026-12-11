@@ -8,7 +8,7 @@ In order to write a record to a user's PDS, an app must be logged in as that pla
 The backend also needs the drawing in order to make a BOT posting of it on bluesky for the game. Thus, we had to make the decision of where this write was going to happen. 
 
 ## Decision 
-The frontend is responsible for writing records to the user's PDS, while the backend is responsible for retrieving the record from the user's PDS and making the posting. A diagram of this flow is shown in [backend_design.png](../images/backend_design.png). 
+The frontend is responsible for writing records to the user's PDS, while the backend is responsible for retrieving the record from the user's PDS and making the posting. A diagram of this flow is shown in [backend_design.png](../images/backend_design.png).  
 
 The backend never logs in as the player, and it never stores the player's credentials. We believe that this is more aligned with the essence of the bluesky protocol, where the user is in control of their own data. 
 
