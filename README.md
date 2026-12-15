@@ -1,3 +1,5 @@
+[@pixelboard.cloud] Play the game!
+
 # Pixelboard
 
 A small pixel drawing game built on the AT Protocol with JavaScript, HTML, and CSS. Each day has a drawing prompt. Players submit a drawing, and a Bluesky bot posts two drawings at a time so people can vote for the better one.
